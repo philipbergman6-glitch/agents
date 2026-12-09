@@ -287,9 +287,13 @@ def test_xfail_reasons_are_current(name):
 
 
 def test_an_iso_timestamp_in_a_provenance_string_is_not_a_number():
-    source = "derived:cboe.close@2026-10-12T15:59:59xdei:EntityCommonStockSharesOutstanding@2026-08-28"
+    source = (
+        "derived:cboe.close@2026-10-12T15:59:59"
+        "xdei:EntityCommonStockSharesOutstanding@2026-08-28"
+    )
     assert narration_numbers(f"market cap from {source}.") == []
-    assert [t for t, _, _ in narration_numbers("$12T and 2026-10-12 and 15.5%")] == ["$12T", "15.5%"]
+    tokens = [t for t, _, _ in narration_numbers("$12T and 2026-10-12 and 15.5%")]
+    assert tokens == ["$12T", "15.5%"]
 
 
 def test_pinned_portfolio_strings_are_readable_from_the_prompt():
