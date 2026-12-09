@@ -8,7 +8,7 @@
                            snapshots/prices/TICKER-DATE.json (weekly freshness gate)
   <prog> portfolio T...    offline: pinned price + EDGAR snapshots -> equal-weight
                            basket report (correlation + sector concentration)
-  <prog> panel TICKER      offline: latest (or --snapshot) snapshot -> all three
+  <prog> panel TICKER      offline: latest (or --snapshot) snapshot -> all panel
                            whales side by side + engine-counted agreement summary
                            (no verdict label)
 
@@ -159,7 +159,7 @@ def cmd_diagnose(args) -> int:
 
 
 def cmd_panel(args) -> int:
-    """`panel TICKER`: all three whales over one snapshot, engine-counted.
+    """`panel TICKER`: every panel whale over one snapshot, engine-counted.
 
     Offline and clock-free like diagnose; the summary is a pure function of
     the snapshot file. Renders no verdict — see panel.py for the contract.
@@ -306,7 +306,7 @@ def main(argv: list[str] | None = None, *, prog: str = "whale", whale: str | Non
     if whale is None:
         p_panel = sub.add_parser(
             "panel",
-            help="run all three whales over one snapshot and emit the engine-counted "
+            help="run every panel whale over one snapshot and emit the engine-counted "
             "agreement summary — no verdict label (offline, deterministic)",
         )
         p_panel.add_argument("ticker")

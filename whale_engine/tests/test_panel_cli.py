@@ -24,7 +24,7 @@ def test_panel_prints_the_summary_for_a_pinned_snapshot(pinned, capsys):
     assert run(pinned, "KO") == 0
     result = json.loads(capsys.readouterr().out)
     assert result["ticker"] == "KO"
-    assert result["engine_count"] == "Engine count: bullish 0, neutral 0, bearish 3, walked away 0"
+    assert result["engine_count"] == "Engine count: bullish 0, neutral 0, bearish 3, walked away 1"
     assert result["provenance"]["snapshot"].endswith("KO-2026-07-27.json")
 
 

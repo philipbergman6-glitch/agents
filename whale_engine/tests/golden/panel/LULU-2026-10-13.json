@@ -1,0 +1,266 @@
+{
+  "counts": {
+    "bearish": 0,
+    "bullish": 3,
+    "neutral": 1,
+    "walked_away": 0
+  },
+  "data_quality_warnings": [
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "capital_expenditure",
+        "period_ends": [
+          "2026-08-02",
+          "2026-05-03",
+          "2026-02-01",
+          "2025-11-02",
+          "2025-08-03",
+          "2025-05-04",
+          "2025-02-02",
+          "2024-10-27",
+          "2024-07-28",
+          "2024-04-28"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "capital_expenditure TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "depreciation_and_amortization",
+        "period_ends": [
+          "2026-08-02",
+          "2026-05-03",
+          "2026-02-01",
+          "2025-11-02",
+          "2025-08-03",
+          "2025-05-04",
+          "2025-02-02",
+          "2024-10-27",
+          "2024-07-28",
+          "2024-04-28"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "depreciation_and_amortization TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "gross_profit",
+        "period_ends": [
+          "2026-08-02",
+          "2026-05-03",
+          "2026-02-01",
+          "2025-11-02",
+          "2025-08-03",
+          "2025-05-04",
+          "2025-02-02",
+          "2024-10-27",
+          "2024-07-28",
+          "2024-04-28"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "gross_profit TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "period_ends": [
+          "2026-08-02",
+          "2026-05-03",
+          "2026-02-01",
+          "2025-11-02",
+          "2025-08-03",
+          "2025-05-04",
+          "2025-02-02",
+          "2024-10-27",
+          "2024-07-28",
+          "2024-04-28"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "issuance_or_purchase_of_equity_shares TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "net_income",
+        "period_ends": [
+          "2026-08-02",
+          "2026-05-03",
+          "2026-02-01",
+          "2025-11-02",
+          "2025-08-03",
+          "2025-05-04",
+          "2025-02-02",
+          "2024-10-27",
+          "2024-07-28",
+          "2024-04-28"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "net_income TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "operating_income",
+        "period_ends": [
+          "2026-08-02",
+          "2026-05-03",
+          "2026-02-01",
+          "2025-11-02",
+          "2025-08-03",
+          "2025-05-04",
+          "2025-02-02",
+          "2024-10-27",
+          "2024-07-28",
+          "2024-04-28"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "operating_income TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "revenue",
+        "period_ends": [
+          "2026-08-02",
+          "2026-05-03",
+          "2026-02-01",
+          "2025-11-02",
+          "2025-08-03",
+          "2025-05-04",
+          "2025-02-02",
+          "2024-10-27",
+          "2024-07-28",
+          "2024-04-28"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "revenue TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "filings_sidecar_extraction_failed",
+      "message": "LULU: failed to slice Item 1 (Business) from 10-K 0001397187-26-000020: 'NoneType' object has no attribute 'download'",
+      "severity": "WARN"
+    },
+    {
+      "code": "filings_sidecar_extraction_failed",
+      "message": "LULU: failed to slice Item 7 (Management's Discussion and Analysis) from 10-K 0001397187-26-000020: 'NoneType' object has no attribute 'download'",
+      "severity": "WARN"
+    },
+    {
+      "code": "filings_sidecar_extraction_failed",
+      "message": "LULU: no items extracted from 10-K 0001397187-26-000020; no sidecar written",
+      "severity": "WARN"
+    }
+  ],
+  "engine_count": "Engine count: bullish 3, neutral 1, bearish 0, walked away 0",
+  "panel_version": 2,
+  "provenance": {
+    "market_cap_source": "derived:cboe.close@2026-10-12T15:59:59xdei:EntityCommonStockSharesOutstanding@2026-08-28",
+    "snapshot_fetched_at": "2026-10-13",
+    "source": {
+      "fundamentals": "SEC EDGAR via edgartools 5.43.0",
+      "market_data": "cboe:delayed_quotes (keyless CDN, delayed close)"
+    },
+    "validation_checks_run": [
+      "ttm_stitched_warnings",
+      "market_cap_bounds",
+      "share_renormalization",
+      "sector_applicability",
+      "tags_alignment_and_zero_marker",
+      "invariants",
+      "fundamentals_staleness",
+      "manual_market_cap",
+      "restatement_402"
+    ],
+    "whales": [
+      "buffett",
+      "graham",
+      "lynch",
+      "greenblatt"
+    ]
+  },
+  "ticker": "LULU",
+  "unanimity_suspect": false,
+  "whales": {
+    "buffett": {
+      "confidence": 73,
+      "error": null,
+      "reason": null,
+      "rubric_version": 3,
+      "score": {
+        "max": 27,
+        "max_possible": 27,
+        "pct": 0.8519,
+        "total": 23
+      },
+      "signal": "bullish",
+      "walked_away": false
+    },
+    "graham": {
+      "confidence": 73,
+      "error": null,
+      "reason": null,
+      "rubric_version": 1,
+      "score": {
+        "max": 16,
+        "max_possible": 16,
+        "pct": 0.5625,
+        "total": 9
+      },
+      "signal": "neutral",
+      "walked_away": false
+    },
+    "greenblatt": {
+      "confidence": 95,
+      "error": null,
+      "reason": null,
+      "rubric_version": 2,
+      "score": {
+        "max": 10,
+        "max_possible": 10,
+        "pct": 1.0,
+        "total": 10
+      },
+      "signal": "bullish",
+      "walked_away": false
+    },
+    "lynch": {
+      "confidence": 78,
+      "error": null,
+      "reason": null,
+      "rubric_version": 2,
+      "score": {
+        "max": 15,
+        "max_possible": 15,
+        "pct": 0.8667,
+        "total": 13
+      },
+      "signal": "bullish",
+      "walked_away": false
+    }
+  }
+}
