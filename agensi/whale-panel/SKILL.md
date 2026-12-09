@@ -1,7 +1,7 @@
 ---
 name: whale-panel
-description: Ask "what would Buffett, Graham or Lynch say about this stock?" and get three independent, deterministic verdicts scored from SEC filings — never an averaged score. Installs the open-source Whale Panel engine (Python, uv) from GitHub, pulls the company's EDGAR filings, scores them under versioned per-investor rubrics, and reports where the models agree and disagree. Greenblatt is available as a single-whale diagnosis. Use when a user asks for a Buffett-, Graham- or Lynch-style read on a ticker, a value-investing diagnosis, or a "whale panel" on a stock.
-version: 1
+description: Ask "what would Buffett, Graham, Lynch and Greenblatt say about this stock?" and get four independent, deterministic verdicts scored from SEC filings — never an averaged score. Installs the open-source Whale Panel engine (Python, uv) from GitHub, pulls the company's EDGAR filings, scores them under versioned per-investor rubrics, and reports where the models agree and disagree. Use when a user asks for a Buffett-, Graham-, Lynch- or Greenblatt-style (magic formula) read on a ticker, a value-investing diagnosis, or a "whale panel" on a stock.
+version: 2
 ---
 
 # Whale Panel — install and run
@@ -76,7 +76,7 @@ drop the inline prefix.
 If that block exits non-zero, `fetch` failed: report the error and the newest
 snapshot date present in `snapshots/` for that ticker, and proceed only if the
 user accepts a stale snapshot, passing that file explicitly as `--snapshot` to
-both commands below. Never mix snapshot dates across whales.
+both commands below. One snapshot file feeds every whale.
 
 Only after the block above exits 0, or the user has accepted a stale snapshot:
 
@@ -86,8 +86,10 @@ cd "$WHALE_HOME/whale_engine"
 uv run whale panel TICKER            # offline, newest snapshot
 ```
 
-`whale panel` prints JSON. Keep it. Its `provenance.snapshot` is the file every
-diagnose below must read, so all figures describe the same filing date:
+`whale panel` prints JSON. Keep it: it is the source of the Panel section, the
+engine count, the unanimity flag and the caveats. Then, for each whale in
+`provenance.whales` whose row has `walked_away: false`, diagnose from the same
+file, `provenance.snapshot`:
 
 ```bash
 WHALE_HOME="${WHALE_HOME:-$HOME/whale-panel}"
@@ -95,36 +97,66 @@ cd "$WHALE_HOME/whale_engine"
 uv run whale diagnose TICKER --whale buffett --snapshot <provenance.snapshot>   # also: graham, lynch, greenblatt
 ```
 
+A walked-away whale gets no diagnose run: its panel row already carries its
+`reason`. Each scored diagnose's `signal`, `confidence` and `score.total` match
+its panel row. Its `dimensions.<dimension>.details` lines are the engine's
+formatted figures, the only lines you quote outside the Panel section.
+
 ## 5. Report (what you may and may not say)
 
 The panel JSON and the diagnose JSON are your only sources of figures. Print,
 in this order:
 
-1. **Panel** — one line per whale from `whales.<name>`, in JSON order:
-   `**Buffett** — <signal>, <confidence>/100 confidence, <score.total>/<score.max_possible>: <one key driver quoted from that whale's diagnose details>`.
-   A whale with `walked_away: true` is reported as
-   `**Lynch** — walks away: <reason field, verbatim>`. That is a position, not
-   an error; the panel proceeds over the whales that scored and says so.
-2. The engine's `engine_count` string, verbatim, on its own line.
-3. If `unanimity_suspect` is true, this sentence, with the distinct
+0. **Header** — one line: `whale-panel skill v2 · panel_version <panel_version>`.
+1. **Panel** — one line per whale, in `provenance.whales` order (buffett,
+   graham, lynch, greenblatt), each opening with the bolded name, a space, an
+   em dash and a space:
+   - scored: `**Buffett** — <signal>, <confidence>/100 confidence, <score.total>/<score.max>: <one details line from that whale's diagnose, verbatim>.`
+     When `score.max` is below `score.max_possible`, append before the full
+     stop ` (<dimension> excluded: out of <score.max>, not <score.max_possible>)`,
+     naming the diagnose dimension marked `excluded: true`.
+   - walked away: `**Greenblatt** — walks away: <reason>.` A walk-away is a
+     position, not an error; the panel proceeds over the whales that scored.
+
+   Then the `engine_count` string, verbatim, on its own line
+   (`Engine count: bullish N, neutral N, bearish N, walked away N`). When
+   `unanimity_suspect` is `true`, this sentence on the next line, with the
    `data_quality_warnings[].code` values deduplicated in JSON order:
    `Unanimity flag: the engine marks this agreement suspect because the snapshot carries data-quality warnings (<codes>) — every rubric that scored read the same flagged input, and agreement on a flagged input is not independent confirmation; see the shared caveats.`
-4. **Where the models diverge** — attribute every difference to the *model*
-   (DCF vs Graham Number vs PEG), quoting `details` strings from the diagnose
-   JSON. Name instruments, never counts of whales.
-5. **Shared caveats** — `provenance.snapshot` and `provenance.snapshot_fetched_at`;
-   one plain-English line per distinct warning code with the figure the engine
-   attached to it (for example `lag_days`); then this closing line verbatim:
-   *These are mechanical rubrics plus narration, not investment advice.*
+2. **Synthesis** — labelled slots, in this order, each opening with its label:
+   - `Where the models agree:` the facts the scoring whales read the same way,
+     attributed by naming the whales (`Buffett and Lynch read debt/equity 1.30`).
+   - `Where they diverge:` every difference attributed to the *model* — the
+     DCF, the Graham Number, the PEG, the earnings-yield hurdle — quoting
+     details lines. When every scoring whale shares a signal, write this one
+     sentence, naming the scoring whales' instruments:
+     `The <instrument>, the <instrument> and the <instrument> each reach <signal> by a different route.`
+     If a whale walked away, name why.
+   - `The thread to pull:` the single input a reader would check first, named
+     by the whale whose details line surfaced it. One or two sentences.
+3. **Shared caveats** — opening with
+   `Snapshot <provenance.snapshot>, fetched <provenance.snapshot_fetched_at>; fundamentals from <provenance.source.fundamentals>, market cap from <provenance.market_cap_source>.`
+   Then one plain-English line per distinct warning code, quoting that
+   warning's `message` for its figure (the staleness lag comes from the
+   `fundamentals_stale_vs_price` message; the snapshot's age is its date).
+   The last line is pinned:
+   `These are mechanical rubrics plus narration, not investment advice.`
+   That line is the last line of your output.
 
-Hard rules:
+Narration rules:
 
-- No "2 of 3", no "on balance", no "the panel leans". The only tally is the
-  engine's count line.
-- Dollar figures may be rounded to human scale ($14,740,350,000 → $14.74B).
+- The `Engine count:` line is the only tally. Everywhere else, name the members:
+  write `Buffett, Graham, Lynch and Greenblatt` where a count of whales would
+  go, and the instruments by name where a count of models would go.
+- Disagreement is the product: report each verdict as rendered, side by side.
+- Write in plain English; the only engine identifiers that appear are the
+  warning codes in the unanimity flag and caveats.
+- A threshold is a figure only when a details line carries it; quote that line
+  (`Margin of safety -73.6% vs Graham Number ✗ (+0)`).
+- Dollar figures may be rounded to human scale ($12,679,000,000 → $12.68B).
   Ratios, scores and percentages stay exactly as printed.
-- If `panel` or `diagnose` exits non-zero, print its stderr and stop. No partial
-  panel. (A failed `fetch` is handled in step 4.)
+- If `panel`, or a diagnose of a whale that scored, exits non-zero, print its
+  stderr and stop. No partial panel. (A failed `fetch` is handled in step 4.)
 
 ## 6. Going further
 

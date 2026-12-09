@@ -10,6 +10,8 @@ The clone tracks `main` at install time and is never updated, so a CLI rename
 breaks installed copies silently. Pin `git clone` to a tag once one exists.
 
 Republish checklist (no engine change is needed): diff the report rules in
-`whale-panel/SKILL.md` against `.claude/skills/panel/SKILL.md`; re-run the
+`whale-panel/SKILL.md` against `.claude/skills/panel/SKILL.md`, and check
+every JSON key it names against live `whale panel` / `whale diagnose`
+output (details lines live at `dimensions.<name>.details`); re-run the
 cold install (fresh clone, `uv sync --frozen`, `uv run whale panel KO`
 offline); bump `version` in the frontmatter; submit the folder.
