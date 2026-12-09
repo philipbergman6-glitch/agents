@@ -1,7 +1,7 @@
 # Net fixed assets / goodwill coverage, live check of the 17 uncached tickers
 
 Researched 2026-10-12 (single agent, live SEC read). Resolves #116, part of map #105
-(Greenblatt). Extends [`greenblatt-nfa-coverage.md`](https://github.com/philipbergman6-glitch/agents/blob/research/greenblatt-nfa-coverage/research/greenblatt-nfa-coverage.md)
+(Greenblatt). Extends [`greenblatt-nfa-coverage.md`](greenblatt-nfa-coverage.md)
 (#107, 6 cached tickers) to the 17 it couldn't check: AAL CAVA CCL CIFR F GM GOOGL HUT IREN
 JNJ JPM LULU MA META PG V WULF.
 
@@ -287,6 +287,12 @@ What the rubric lock should see (observations, not decisions):
   (5.8%) is close.
 
 ## Implications for #108 / the fields ticket (options, not decisions)
+
+> **Update 2026-12-09:** #109 (PR #119) shipped option 1, freshest end across tags,
+> over `PropertyPlantAndEquipmentNet` and PPE+ROU-after, ties to the earlier tag, with
+> Gross − Accum kept only as a flagged last resort that loses every tie. The (GM) tag
+> and rung 4 were not added. See `NFA_TAGS` / `_net_fixed_assets_at` in
+> `whale_engine/src/whale_engine/fetch.py`.
 
 1. **Tag order alone can't be made safe.** Each fixed order fails on real pinned windows: F,
    HUT and CIFR one way; MA, GOOGL and IREN the other. *Freshest end across the field's tags*,

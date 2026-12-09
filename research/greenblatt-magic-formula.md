@@ -283,6 +283,10 @@ p.103, p.142) and the 25% ROA screener stand-in (p.136).
   marketable securities / short-term investments, income-tax expense / effective
   rate.
 
+> **Update 2026-12-09:** net PP&E now exists as the additive `net_fixed_assets`
+> balance field (#109, PR #119; `NFA_TAGS` in `whale_engine/src/whale_engine/fetch.py`).
+> Goodwill and preferred stock are still absent.
+
 **Inference.** `OperatingIncomeLoss` is the natural EBIT proxy but is not identical
 to EBIT (it excludes non-operating income; some filers don't tag it). Preferred is
 absent, so EV will omit preferred unless a field is added — immaterial for most
@@ -337,6 +341,12 @@ $100M cap, and p.104 "individual companies" caveat (**book only — no secondary
 source found**).
 
 ## Implications for rubric v1 (open choices for #108 — not decisions)
+
+> **Update 2026-12-09:** these choices were locked in #108 and shipped as Greenblatt
+> rubric v1 (#110, PR #120), then revised to rubric v2 by the owner-signed review
+> (#112, PR #123). The decisions live in the module docstring of
+> `whale_engine/src/whale_engine/scorers/greenblatt.py` (e.g. fixed 6% hurdle,
+> 21% `TAX_RATE`, all cash excess). This list is kept as the pre-lock record.
 
 1. **EY hurdle form.** After-tax EBIT/EV ≥ 6% (p.142 + p.15) vs pre-tax EBIT/EV
    ≥ 6% (looser, simpler). If after-tax: fixed 40% (Greenblatt's example), current

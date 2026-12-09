@@ -175,7 +175,16 @@ These come from general knowledge and were *not* observed in data:
 
 All of these need checking on the next networked `fetch`, which needs `EDGAR_IDENTITY`.
 
+> **Update 2026-12-09:** checked live in #116 — see
+> [`greenblatt-nfa-coverage-live.md`](greenblatt-nfa-coverage-live.md).
+
 ## Recommended fallback order (an option, not a decision)
+
+> **Update 2026-12-09:** superseded. The live check of the other 17 tickers
+> ([`greenblatt-nfa-coverage-live.md`](greenblatt-nfa-coverage-live.md), #116) found
+> stale-value traps under PPE+ROU-first too (MA, GOOGL, IREN). The engine shipped
+> freshest-end-across-tags instead (#109, PR #119; `NFA_TAGS` /
+> `_net_fixed_assets_at` in `whale_engine/src/whale_engine/fetch.py`).
 
 The candidate list, written the way `BALANCE_TAGS` expresses fallbacks (ordered,
 first-hit-wins, `fetch.py:84`):
