@@ -20,7 +20,7 @@ Run the four-whale panel on $ARGUMENTS. The engine computes, the whales diagnose
 # Output format (~700–950 words total)
 
 0. **Header** — one line, in this exact shape: `panel narration · prompt v3 · panel_version <panel_version from the JSON>`.
-1. **Panel** — one line per whale, in the JSON's order, built from the engine row plus one key-driver phrase quoted from that whale's narration:
+1. **Panel** — one line per whale, in `provenance.whales` order (buffett, graham, lynch, greenblatt — not the alphabetical key order of `whales`), built from the engine row plus one key-driver phrase quoted from that whale's narration:
    - scored: `**Buffett** — <signal>, <confidence>/100 confidence, <score.total>/<score.max>: <key driver from the narration>.` When `score.max` is below `score.max_possible`, append the whale's own exclusion note in parentheses, as it wrote it.
    - walked away: `**Lynch** — walks away: <reason from the JSON>.`
    Then two closers, verbatim from the JSON and pinned:
