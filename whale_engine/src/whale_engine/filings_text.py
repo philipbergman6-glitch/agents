@@ -76,6 +76,44 @@ def _render_markdown(ticker: str, meta: dict, items: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
+class _SgmlHtmlFiling:
+    """A Filing whose ``html()`` is the primary document from its SGML bundle.
+
+    Every other attribute delegates to the wrapped edgartools Filing.
+    """
+
+    def __init__(self, filing, html: str):
+        self._filing = filing
+        self._html = html
+
+    def html(self) -> str:
+        return self._html
+
+    def __getattr__(self, name: str):
+        return getattr(self._filing, name)
+
+
+def _ten_k(filing):
+    """The 10-K data object, never routed through the filing's index page.
+
+    An inline-XBRL primary document opens with an ``<?xml`` prolog, and for
+    that case edgartools' ``Filing.html()`` re-downloads the document it already
+    holds in the SGML bundle via the filing's ``-index.html`` page. When that
+    page comes back without its document table, slicing dies with
+    ``'NoneType' object has no attribute 'download'`` — every name fetched on
+    2026-10-13 lost its sidecar that way (#127). The SGML copy is the filer's
+    original; the web copy differs only by a script tag sec.gov injects
+    (observed 2026-12-09 on KO, V, AAL, JNJ). So the iXBRL case reads the SGML
+    copy; every other case stays on edgartools' own route, unchanged.
+    """
+    html = filing.sgml().html()
+    if html and html.startswith("<?xml"):
+        from edgar.company_reports import TenK
+
+        return TenK(_SgmlHtmlFiling(filing, html))
+    return filing.obj()
+
+
 def extract_filings_text(company, ticker: str) -> tuple[dict | None, list[dict]]:
     """Extract Item 1 + Item 7 from the latest 10-K.
 
@@ -98,7 +136,7 @@ def extract_filings_text(company, ticker: str) -> tuple[dict | None, list[dict]]
         return None, [_warn(f"{ticker}: no {FORM} filing found on EDGAR")]
 
     try:
-        tenk = filing.obj()
+        tenk = _ten_k(filing)
         if tenk is None:
             raise ValueError("filing.obj() returned None")
     except Exception as e:

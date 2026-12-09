@@ -28,6 +28,13 @@ class FakeTenK:
             raise KeyError(item) from None
 
 
+class FakeSGML:
+    """Primary document is plain HTML, so extraction takes the Filing.obj() route."""
+
+    def html(self):
+        return "<html><body></body></html>"
+
+
 class FakeFiling:
     accession_no = "0000320193-25-000123"
     filing_date = "2025-10-31"
@@ -35,6 +42,9 @@ class FakeFiling:
 
     def __init__(self, tenk):
         self._tenk = tenk
+
+    def sgml(self):
+        return FakeSGML()
 
     def obj(self):
         if isinstance(self._tenk, Exception):
@@ -218,3 +228,59 @@ def test_cli_fetch_without_sidecar_still_succeeds(tmp_path, monkeypatch):
     assert "filings_sidecar" not in snap
     assert snap["validation"][0]["code"] == WARN_CODE
     assert not list(tmp_path.glob("*-filings.md"))
+
+
+# --- Regression #127: iXBRL 10-K must not depend on the filing's index page
+#
+# Fixture: KO's 10-K full-submission text (accession 0001628280-26-010047),
+# recorded from EDGAR on 2026-12-09 and trimmed to the SEC header plus the
+# primary document, whose body is cut down to the Item 1 / 1A / 7 / 7A heading
+# blocks. The primary document keeps its real `<XBRL><?xml …` prolog: that
+# prolog is what sends edgartools' Filing.html() to the `-index.html` page to
+# re-download the document it already holds in the SGML bundle. On 2026-10-13
+# that index-page request came back without the document table for every name
+# fetched, and slicing died with `'NoneType' object has no attribute 'download'`.
+
+KO_FIXTURE = "edgar_10k_KO_0001628280-26-010047_trimmed.txt"
+
+
+def _offline_ko_filing(monkeypatch, fixtures_dir):
+    """A real edgar.Filing over the recorded SGML; every HTTP GET answers 403."""
+    import edgar.attachments
+    import edgar.httprequests
+    import httpx
+    from edgar import Filing
+    from edgar.sgml import FilingSGML
+
+    def forbidden(url, *args, **kwargs):
+        return httpx.Response(
+            403, text="<html><body>Forbidden</body></html>",
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(edgar.attachments, "get_with_retry", forbidden)
+    monkeypatch.setattr(edgar.httprequests, "get_with_retry", forbidden)
+    filing = Filing(
+        cik=21344, company="COCA COLA CO", form="10-K",
+        filing_date="2026-02-20", accession_no="0001628280-26-010047",
+    )
+    filing._sgml = FilingSGML.from_source(fixtures_dir / KO_FIXTURE)
+    return filing
+
+
+def test_ixbrl_10k_extracts_when_index_page_unavailable(monkeypatch):
+    from pathlib import Path
+
+    fixtures_dir = Path(__file__).parent / "fixtures"
+    filing = _offline_ko_filing(monkeypatch, fixtures_dir)
+
+    sidecar, warnings = extract_filings_text(FakeCompany(filing), "ko")
+
+    assert warnings == []
+    assert sidecar is not None
+    assert sidecar["accession_number"] == "0001628280-26-010047"
+    assert sidecar["items"] == ["Item 1", "Item 7"]
+    assert sidecar["fiscal_year"] == "FY2025"
+    md = sidecar["markdown"]
+    assert "sold in more than 200 countries and territories" in md
+    assert "MD&A is provided as a supplement to" in md
