@@ -73,7 +73,7 @@ checks exactly that.
 | **Buffett** | Wonderful business at a fair price | Moats, owner earnings, a two-stage DCF with a growth clamp | v3, 27 points |
 | **Graham** | Cheap and safe, by the numbers | Earnings stability, financial strength, net-net and the Graham Number | v1, 16 points |
 | **Lynch** | Growth at a reasonable price | Classifies the company, then gates the signal on PEG | v2, 15 points |
-| **Greenblatt** | Good company at a bargain price | Return on tangible capital and after-tax earnings yield against a fixed 6% bond hurdle; diagnosable alone, not yet on the panel | v1, 10 points |
+| **Greenblatt** | Good company at a bargain price | Return on tangible capital and after-tax earnings yield against a fixed 6% bond hurdle; bullish needs the yield to clear it. Walks away from banks, insurers, funds and utilities | v2, 10 points |
 
 Snapshots are whale-agnostic raw data: fetch once, and any whale scores from
 the same file. A rubric change bumps `rubric_version` (every diagnosis carries
@@ -160,10 +160,12 @@ are checked for drift in CI (`make_golden_*.py --check`).
 
 ## Provenance
 
-The per-whale scoring rubrics (which ratios, which thresholds, how many
-points) are adapted from the analyst heuristics in the open-source
-[ai-hedge-fund](https://github.com/virattt/ai-hedge-fund) project (MIT).
-Everything else — the deterministic engine, hard-fail missing-data semantics,
+The Buffett, Graham and Lynch scoring rubrics (which ratios, which
+thresholds, how many points) are adapted from the analyst heuristics in the
+open-source [ai-hedge-fund](https://github.com/virattt/ai-hedge-fund) project
+(MIT). That project has no Greenblatt analyst: his rubric is built from Joel
+Greenblatt's *The Little Book That Beats the Market*, with its unsourced
+thresholds declared as such in `scorers/greenblatt.py`. Everything else — the deterministic engine, hard-fail missing-data semantics,
 versioned rubrics, golden-file tests, and the panel orchestration — is original
 to this repo. Comments that mention "the upstream ai-hedge-fund heuristics"
 compare against those.
@@ -174,7 +176,7 @@ compare against those.
   from the AI. If data is missing, the engine hard-fails and the whale
   "walks away" — it never guesses.
 - **Scoring rules are versioned.** Every diagnosis records its `rubric_version`.
-  Changing Buffett's rules requires an owner-signed review — never a silent edit.
+  Changing any whale's rules requires an owner-signed review — never a silent edit.
 - **The panel never averages.** It reports each whale's verdict and attributes
   disagreements to their differing models.
 
