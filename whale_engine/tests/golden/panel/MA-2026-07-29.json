@@ -3,7 +3,7 @@
     "bearish": 0,
     "bullish": 0,
     "neutral": 0,
-    "walked_away": 3
+    "walked_away": 4
   },
   "data_quality_warnings": [
     {
@@ -171,8 +171,8 @@
       "severity": "WARN"
     }
   ],
-  "engine_count": "Engine count: bullish 0, neutral 0, bearish 0, walked away 3",
-  "panel_version": 1,
+  "engine_count": "Engine count: bullish 0, neutral 0, bearish 0, walked away 4",
+  "panel_version": 2,
   "provenance": {
     "market_cap_source": "derived:cboe.close@2026-07-29T09:35:50xdei:EntityCommonStockSharesOutstanding@2010-10-27",
     "snapshot_fetched_at": "2026-07-29",
@@ -194,7 +194,8 @@
     "whales": [
       "buffett",
       "graham",
-      "lynch"
+      "lynch",
+      "greenblatt"
     ]
   },
   "ticker": "MA",
@@ -214,6 +215,15 @@
       "error": "MissingDataError",
       "reason": "MA: validation failed -- market_cap 6.891e+10 deviates -86.2% from the yfinance:fast_info.market_cap witness 4.986e+11 (tolerance 25%); the derived share basis is corrupt — refetch, or pass --market-cap to override",
       "rubric_version": 1,
+      "score": null,
+      "signal": null,
+      "walked_away": true
+    },
+    "greenblatt": {
+      "confidence": null,
+      "error": "MissingDataError",
+      "reason": "MA: validation failed -- market_cap 6.891e+10 deviates -86.2% from the yfinance:fast_info.market_cap witness 4.986e+11 (tolerance 25%); the derived share basis is corrupt — refetch, or pass --market-cap to override",
+      "rubric_version": 2,
       "score": null,
       "signal": null,
       "walked_away": true

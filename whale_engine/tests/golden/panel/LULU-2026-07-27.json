@@ -3,7 +3,7 @@
     "bearish": 0,
     "bullish": 2,
     "neutral": 1,
-    "walked_away": 0
+    "walked_away": 1
   },
   "data_quality_warnings": [
     {
@@ -29,8 +29,8 @@
       "severity": "WARN"
     }
   ],
-  "engine_count": "Engine count: bullish 2, neutral 1, bearish 0, walked away 0",
-  "panel_version": 1,
+  "engine_count": "Engine count: bullish 2, neutral 1, bearish 0, walked away 1",
+  "panel_version": 2,
   "provenance": {
     "market_cap_source": "yfinance:fast_info.market_cap",
     "snapshot_fetched_at": "2026-07-27",
@@ -51,7 +51,8 @@
     "whales": [
       "buffett",
       "graham",
-      "lynch"
+      "lynch",
+      "greenblatt"
     ]
   },
   "ticker": "LULU",
@@ -84,6 +85,15 @@
       },
       "signal": "neutral",
       "walked_away": false
+    },
+    "greenblatt": {
+      "confidence": null,
+      "error": "MissingDataError",
+      "reason": "LULU: snapshot predates the net_fixed_assets field; refetch before diagnosing",
+      "rubric_version": 2,
+      "score": null,
+      "signal": null,
+      "walked_away": true
     },
     "lynch": {
       "confidence": 78,

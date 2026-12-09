@@ -3,7 +3,7 @@
     "bearish": 3,
     "bullish": 0,
     "neutral": 0,
-    "walked_away": 0
+    "walked_away": 1
   },
   "data_quality_warnings": [
     {
@@ -39,8 +39,8 @@
       "severity": "WARN"
     }
   ],
-  "engine_count": "Engine count: bullish 0, neutral 0, bearish 3, walked away 0",
-  "panel_version": 1,
+  "engine_count": "Engine count: bullish 0, neutral 0, bearish 3, walked away 1",
+  "panel_version": 2,
   "provenance": {
     "market_cap_source": "yfinance:fast_info.market_cap",
     "snapshot_fetched_at": "2026-07-27",
@@ -61,7 +61,8 @@
     "whales": [
       "buffett",
       "graham",
-      "lynch"
+      "lynch",
+      "greenblatt"
     ]
   },
   "ticker": "KO",
@@ -94,6 +95,15 @@
       },
       "signal": "bearish",
       "walked_away": false
+    },
+    "greenblatt": {
+      "confidence": null,
+      "error": "MissingDataError",
+      "reason": "KO: snapshot predates the net_fixed_assets field; refetch before diagnosing",
+      "rubric_version": 2,
+      "score": null,
+      "signal": null,
+      "walked_away": true
     },
     "lynch": {
       "confidence": 58,

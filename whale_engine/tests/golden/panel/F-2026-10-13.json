@@ -1,0 +1,490 @@
+{
+  "counts": {
+    "bearish": 4,
+    "bullish": 0,
+    "neutral": 0,
+    "walked_away": 0
+  },
+  "data_quality_warnings": [
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "capital_expenditure",
+        "period_ends": [
+          "2025-12-31",
+          "2025-09-30",
+          "2025-06-30",
+          "2025-03-31",
+          "2024-12-31",
+          "2024-09-30",
+          "2024-06-30",
+          "2024-03-31",
+          "2023-12-31"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "capital_expenditure TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "capital_expenditure",
+        "period_ends": [
+          "2026-03-31"
+        ],
+        "warning": "TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "capital_expenditure TTM values are edgartools-stitched, not directly filed: TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "depreciation_and_amortization",
+        "period_ends": [
+          "2025-12-31",
+          "2025-09-30",
+          "2025-06-30",
+          "2025-03-31",
+          "2024-12-31",
+          "2024-09-30",
+          "2024-06-30",
+          "2024-03-31",
+          "2023-12-31"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "depreciation_and_amortization TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "depreciation_and_amortization",
+        "period_ends": [
+          "2026-03-31"
+        ],
+        "warning": "TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "depreciation_and_amortization TTM values are edgartools-stitched, not directly filed: TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "dividends_and_other_cash_distributions",
+        "period_ends": [
+          "2025-12-31",
+          "2025-09-30",
+          "2025-06-30",
+          "2025-03-31",
+          "2024-12-31",
+          "2024-09-30",
+          "2024-06-30",
+          "2024-03-31",
+          "2023-12-31"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "dividends_and_other_cash_distributions TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "dividends_and_other_cash_distributions",
+        "period_ends": [
+          "2026-03-31"
+        ],
+        "warning": "TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "dividends_and_other_cash_distributions TTM values are edgartools-stitched, not directly filed: TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "period_ends": [
+          "2025-12-31",
+          "2025-09-30",
+          "2025-06-30",
+          "2025-03-31",
+          "2024-12-31",
+          "2024-09-30",
+          "2024-06-30",
+          "2024-03-31",
+          "2023-12-31"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "issuance_or_purchase_of_equity_shares TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "period_ends": [
+          "2026-03-31"
+        ],
+        "warning": "TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "issuance_or_purchase_of_equity_shares TTM values are edgartools-stitched, not directly filed: TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "net_income",
+        "period_ends": [
+          "2025-12-31",
+          "2025-09-30",
+          "2025-06-30",
+          "2025-03-31",
+          "2024-12-31",
+          "2024-09-30",
+          "2024-06-30",
+          "2024-03-31",
+          "2023-12-31"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "net_income TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "net_income",
+        "period_ends": [
+          "2026-03-31"
+        ],
+        "warning": "TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "net_income TTM values are edgartools-stitched, not directly filed: TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "operating_income",
+        "period_ends": [
+          "2025-12-31",
+          "2025-09-30",
+          "2025-06-30",
+          "2025-03-31",
+          "2024-12-31",
+          "2024-09-30",
+          "2024-06-30",
+          "2024-03-31",
+          "2023-12-31"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "operating_income TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "operating_income",
+        "period_ends": [
+          "2026-03-31"
+        ],
+        "warning": "TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "operating_income TTM values are edgartools-stitched, not directly filed: TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "revenue",
+        "period_ends": [
+          "2025-12-31",
+          "2025-09-30",
+          "2025-06-30",
+          "2025-03-31",
+          "2024-12-31",
+          "2024-09-30",
+          "2024-06-30",
+          "2024-03-31",
+          "2023-12-31"
+        ],
+        "warning": "Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "revenue TTM values are edgartools-stitched, not directly filed: Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "ttm_stitched",
+      "context": {
+        "array": "periods",
+        "field": "revenue",
+        "period_ends": [
+          "2026-03-31"
+        ],
+        "warning": "TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data."
+      },
+      "message": "revenue TTM values are edgartools-stitched, not directly filed: TTM window ends 2026-03-31, which lags the reference date 2026-12-31 by 275 days. The result may be stale — the company may have stopped reporting this concept or migrated to a different XBRL tag. Some quarters were derived from YTD or annual facts. These are calculated values, not directly reported quarterly data.",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2023-12-31 by 4017 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2023-12-31"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2023-12-31 by 4017 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2024-03-31 by 4108 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2024-03-31"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2024-03-31 by 4108 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2024-06-30 by 4199 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2024-06-30"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2024-06-30 by 4199 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2024-09-30 by 4291 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2024-09-30"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2024-09-30 by 4291 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2024-12-31 by 4383 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2024-12-31"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2024-12-31 by 4383 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2025-03-31 by 4473 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2025-03-31"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2025-03-31 by 4473 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2025-06-30 by 4564 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2025-06-30"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2025-06-30 by 4564 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2025-09-30 by 4656 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2025-09-30"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2025-09-30 by 4656 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2025-12-31 by 4748 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2025-12-31"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2025-12-31 by 4748 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "stale_leg_dropped",
+      "context": {
+        "array": "periods",
+        "field": "issuance_or_purchase_of_equity_shares",
+        "note": "ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2026-03-31 by 4838 days (> 185); stale leg dropped from the combine",
+        "period_ends": [
+          "2026-03-31"
+        ]
+      },
+      "message": "issuance_or_purchase_of_equity_shares: a stale leg was dropped from this multi-leg combine at fetch time — ProceedsFromIssuanceOfCommonStock: TTM window ends 2012-12-31, lagging the period end 2026-03-31 by 4838 days (> 185); stale leg dropped from the combine",
+      "severity": "WARN"
+    },
+    {
+      "code": "fundamentals_stale_vs_price",
+      "context": {
+        "fetched_at": "2026-10-13",
+        "lag_days": 196,
+        "period_end": "2026-03-31"
+      },
+      "message": "latest fundamentals period ends 2026-03-31, 196 days before the snapshot date 2026-10-13 — the price is 196 days fresher than the books it is being compared against",
+      "severity": "WARN"
+    },
+    {
+      "code": "filings_sidecar_extraction_failed",
+      "message": "F: failed to slice Item 1 (Business) from 10-K 0000037996-26-000015: 'NoneType' object has no attribute 'download'",
+      "severity": "WARN"
+    },
+    {
+      "code": "filings_sidecar_extraction_failed",
+      "message": "F: failed to slice Item 7 (Management's Discussion and Analysis) from 10-K 0000037996-26-000015: 'NoneType' object has no attribute 'download'",
+      "severity": "WARN"
+    },
+    {
+      "code": "filings_sidecar_extraction_failed",
+      "message": "F: no items extracted from 10-K 0000037996-26-000015; no sidecar written",
+      "severity": "WARN"
+    }
+  ],
+  "engine_count": "Engine count: bullish 0, neutral 0, bearish 4, walked away 0",
+  "panel_version": 2,
+  "provenance": {
+    "market_cap_source": "derived:cboe.close@2026-10-12T15:59:59xproxy:WeightedAverageNumberOfSharesOutstandingBasic@2026-03-31",
+    "snapshot_fetched_at": "2026-10-13",
+    "source": {
+      "fundamentals": "SEC EDGAR via edgartools 5.43.0",
+      "market_data": "cboe:delayed_quotes (keyless CDN, delayed close)"
+    },
+    "validation_checks_run": [
+      "ttm_stitched_warnings",
+      "market_cap_bounds",
+      "share_renormalization",
+      "sector_applicability",
+      "tags_alignment_and_zero_marker",
+      "invariants",
+      "fundamentals_staleness",
+      "manual_market_cap",
+      "restatement_402"
+    ],
+    "whales": [
+      "buffett",
+      "graham",
+      "lynch",
+      "greenblatt"
+    ]
+  },
+  "ticker": "F",
+  "unanimity_suspect": true,
+  "whales": {
+    "buffett": {
+      "confidence": 82,
+      "error": null,
+      "reason": null,
+      "rubric_version": 3,
+      "score": {
+        "max": 22,
+        "max_possible": 27,
+        "pct": 0.2273,
+        "total": 5
+      },
+      "signal": "bearish",
+      "walked_away": false
+    },
+    "graham": {
+      "confidence": 69,
+      "error": null,
+      "reason": null,
+      "rubric_version": 1,
+      "score": {
+        "max": 16,
+        "max_possible": 16,
+        "pct": 0.1875,
+        "total": 3
+      },
+      "signal": "bearish",
+      "walked_away": false
+    },
+    "greenblatt": {
+      "confidence": 90,
+      "error": null,
+      "reason": null,
+      "rubric_version": 2,
+      "score": {
+        "max": 10,
+        "max_possible": 10,
+        "pct": 0.0,
+        "total": 0
+      },
+      "signal": "bearish",
+      "walked_away": false
+    },
+    "lynch": {
+      "confidence": 81,
+      "error": null,
+      "reason": null,
+      "rubric_version": 2,
+      "score": {
+        "max": 15,
+        "max_possible": 15,
+        "pct": 0.2667,
+        "total": 4
+      },
+      "signal": "bearish",
+      "walked_away": false
+    }
+  }
+}

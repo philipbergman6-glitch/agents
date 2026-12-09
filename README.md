@@ -2,23 +2,23 @@
 
 [![CI](https://github.com/philipbergman6-glitch/agents/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/philipbergman6-glitch/agents/actions/workflows/ci.yml)
 
-Ask "what would Buffett, Graham or Lynch say about this stock?" without letting
+Ask "what would Buffett, Graham, Lynch or Greenblatt say about this stock?" without letting
 a language model touch a number. A plain-Python engine pulls a company's SEC
 filings, pins them to a snapshot, and scores that snapshot under a versioned
 per-investor rubric — same file in, byte-identical JSON out. Claude Code
 subagents then narrate the JSON in each investor's voice, and are contractually
 forbidden from computing, estimating or rounding beyond presentation. The
-`/panel` skill runs all three in parallel and reports where they agree and
-disagree from an engine-counted summary; it never averages them, because three
+`/panel` skill runs all four in parallel and reports where they agree and
+disagree from an engine-counted summary; it never averages them, because four
 philosophies with different models of value are not a vote. The engineering point is the seam: **the engine
 computes, the LLM narrates, and the panel never averages** — and the test
 suite checks the narrations against the numbers.
 
 ## What it looks like
 
-A recorded `/panel KO` run against a pinned snapshot. Three rubrics, three
-routes to the same verdict, and an engine flag saying why that agreement is
-weaker than it looks:
+A recorded `/panel KO` run against a pinned snapshot (recorded under panel v1,
+before Greenblatt joined). Three rubrics, three routes to the same verdict,
+and an engine flag saying why that agreement is weaker than it looks:
 
 <img src="docs/panel-KO.png" width="900" alt="Terminal card of a recorded /panel KO narration: three bearish verdicts by three different models, the engine count line, and the unanimity flag">
 
@@ -97,7 +97,7 @@ All engine commands run from `whale_engine/`. Fetching needs `EDGAR_IDENTITY`
 | Skill | What it does |
 |---|---|
 | `/buffett TICKER`, `/graham TICKER`, `/lynch TICKER`, `/greenblatt TICKER` | one whale's diagnosis, narrated in its voice |
-| `/panel TICKER` | all three in parallel, narrating the engine's `whale panel` summary (pinned `Engine count:` line, unanimity flag) plus an agreement/disagreement synthesis — no combined verdict |
+| `/panel TICKER` | all four in parallel, narrating the engine's `whale panel` summary (pinned `Engine count:` line, unanimity flag) plus an agreement/disagreement synthesis — no combined verdict |
 | `/portfolio T1 T2 …` | basket sanity check: equal weights, correlation and sector flags, pinned caveat |
 
 **On the command line (numbers only):**
@@ -108,7 +108,7 @@ uv run whale fetch AAPL                       # EDGAR filings + Cboe close -> sn
 uv run whale fetch STUB --sector-only         # SIC code only, for names too young to score
 uv run whale diagnose AAPL --whale buffett    # score a snapshot (offline, deterministic)
 uv run whale diagnose AAPL --whale graham --snapshot snapshots/AAPL-2026-07-27.json
-uv run whale panel AAPL                       # all three whales over one snapshot, engine-counted (offline, no verdict)
+uv run whale panel AAPL                       # all four whales over one snapshot, engine-counted (offline, no verdict)
 uv run whale prices V MA KO                   # pin weekly adjusted closes -> snapshots/prices/
 uv run whale portfolio V MA KO                # equal-weight basket report (offline)
 uv run whale fetch-13f                        # latest two 13F periods for the whale roster
@@ -124,7 +124,7 @@ uv run pytest -q                              # the engine's tests (offline; soc
   - `src/whale_engine/validation.py` — snapshot checks: stitched windows, stale
     fundamentals, share-split renormalization, restatements, market-cap bounds
   - `src/whale_engine/scorers/` — one rubric per whale, each with `RUBRIC_VERSION`
-  - `src/whale_engine/panel.py` — all three whales over one snapshot, engine-counted agreement summary (`PANEL_VERSION`, no verdict label)
+  - `src/whale_engine/panel.py` — all four panel whales over one snapshot, engine-counted agreement summary (`PANEL_VERSION`, no verdict label)
   - `src/whale_engine/portfolio.py`, `prices.py` — the basket layer and its price pins
   - `src/whale_engine/thirteenf.py`, `holdings.py` — 13F roster and holdings scan
   - `snapshots/` — pinned filing data, one JSON per ticker per day, committed so
@@ -155,7 +155,7 @@ Narrations that cannot pass today are `xfail(strict=True)` with the leaked
 tokens named in the reason, and a companion test asserts each reason still
 matches exactly today's leaks. Currently: one panel recorded before the
 market-cap witness gate (the engine now refuses that snapshot), and one
-figurative number. Golden files for all three scorers, the panel summary and the portfolio layer
+figurative number. Golden files for every scorer, the panel summary and the portfolio layer
 are checked for drift in CI (`make_golden_*.py --check`).
 
 ## Provenance

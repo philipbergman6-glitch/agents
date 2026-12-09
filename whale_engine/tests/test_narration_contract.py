@@ -104,7 +104,9 @@ _NUMBER = re.compile(
     r"(?!\d|\.\d|-[A-Za-z0-9]|[A-Za-z]{2})"  # not a version, a date, or "10-K"
     r"\s?(?P<suffix>[TBMK%x]|/100)?"
 )
-_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+# An ISO date, with its time when one follows: the pinned caveats opener
+# copies `market_cap_source`, which carries `2026-10-12T15:59:59`.
+_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?)?(?!\d)")
 _FORMS = re.compile(r"\b(?:10-K|10-Q|8-K|Item \d+|FY\d{4})\b")
 _YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 
@@ -282,6 +284,16 @@ def test_xfail_reasons_are_current(name):
         assert len(leaks) > 20, f"{name}: expected every number to leak, got {leaks}"
     else:
         assert leaks == expected, f"{name}: leaks {leaks} != documented {expected}"
+
+
+def test_an_iso_timestamp_in_a_provenance_string_is_not_a_number():
+    source = (
+        "derived:cboe.close@2026-10-12T15:59:59"
+        "xdei:EntityCommonStockSharesOutstanding@2026-08-28"
+    )
+    assert narration_numbers(f"market cap from {source}.") == []
+    tokens = [t for t, _, _ in narration_numbers("$12T and 2026-10-12 and 15.5%")]
+    assert tokens == ["$12T", "15.5%"]
 
 
 def test_pinned_portfolio_strings_are_readable_from_the_prompt():
