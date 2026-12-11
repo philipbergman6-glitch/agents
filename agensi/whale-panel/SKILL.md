@@ -1,7 +1,7 @@
 ---
 name: whale-panel
 description: Ask "what would Buffett, Graham, Lynch and Greenblatt say about this stock?" and get four independent, deterministic verdicts scored from SEC filings — never an averaged score. Installs the open-source Whale Panel engine (Python, uv) from GitHub, pulls the company's EDGAR filings, scores them under versioned per-investor rubrics, and reports where the models agree and disagree. Use when a user asks for a Buffett-, Graham-, Lynch- or Greenblatt-style (magic formula) read on a ticker, a value-investing diagnosis, or a "whale panel" on a stock.
-version: 2
+version: 3
 ---
 
 # Whale Panel — install and run
@@ -13,8 +13,9 @@ presentation, or average the whales into one verdict.
 
 This skill installs the engine once, then runs it. Tell the user up front:
 "This clones a public GitHub repo and installs a Python package with uv. It
-fetches SEC EDGAR filings and a delayed market quote (Cboe, falling back to
-yfinance) over the network. Continue?" Stop if they say no.
+fetches SEC EDGAR filings and an end-of-day market quote from Alpha Vantage
+over the network; the quote needs your own free Alpha Vantage key. Alpha Vantage's free key is licensed for personal, non-commercial use; firms, advisers, and anyone who passes the output on to others need a commercial agreement with Alpha Vantage.
+Continue?" Stop if they say no.
 
 Shell state does not survive between your commands. Every block below that
 needs the install location re-reads it the same way:
@@ -59,6 +60,26 @@ is not already set in the environment, **ask the user** for their name and email
 and pass it inline on the fetch command in step 4, as
 `EDGAR_IDENTITY="Jane Doe jane@example.com"`. Never invent one, never reuse one
 from another user, never write it to a file unless the user asks you to.
+
+## 3b. Alpha Vantage key (required for a fresh fetch)
+
+`whale fetch` prices the market cap from Alpha Vantage, so it needs
+`ALPHAVANTAGE_API_KEY` set in the environment you run in. Check without
+printing it:
+
+```bash
+[ -n "$ALPHAVANTAGE_API_KEY" ] && echo "key set" || echo "key missing"
+```
+
+If it is missing, tell the user to get a free key at
+https://www.alphavantage.co/support/ and set it in their own shell (for
+example `export ALPHAVANTAGE_API_KEY=...` in their shell profile), then restart
+this session. Do not ask them to paste the key into the chat, never echo it,
+and never write it to a file. Alpha Vantage's free key is licensed for personal, non-commercial use; firms, advisers, and anyone who passes the output on to others need a commercial agreement with Alpha Vantage.
+
+Each fetch uses 2 of the free key's 25 requests a day. If Alpha Vantage
+refuses (rate limit), the fetch fails with the vendor's message: report it and
+fall back to the stale-snapshot path below.
 
 ## 4. Run the panel
 
@@ -107,7 +128,7 @@ formatted figures, the only lines you quote outside the Panel section.
 The panel JSON and the diagnose JSON are your only sources of figures. Print,
 in this order:
 
-0. **Header** — one line: `whale-panel skill v2 · panel_version <panel_version>`.
+0. **Header** — one line: `whale-panel skill v3 · panel_version <panel_version>`.
 1. **Panel** — one line per whale, in `provenance.whales` order (buffett,
    graham, lynch, greenblatt), each opening with the bolded name, a space, an
    em dash and a space:

@@ -1,6 +1,8 @@
-"""Unit tests for Cboe-derived market cap (market-cap sourcing). Offline:
-the Cboe network seam (_cboe_get_json) is monkeypatched with the real response
-shape observed live 2026-07-28.
+"""Unit tests for the Alpha Vantage-derived market cap (#134). Offline: the
+two Alpha Vantage network seams (_av_quote_json for GLOBAL_QUOTE,
+_av_shares_json for SHARES_OUTSTANDING) are monkeypatched with the response
+shapes observed live (KO GLOBAL_QUOTE 2026-12-09, KO SHARES_OUTSTANDING
+2026-12-11).
 """
 
 from datetime import date
@@ -11,83 +13,105 @@ import pytest
 import whale_engine.fetch as fetch
 from whale_engine.fetch import FetchError
 
-TODAY = date(2026, 7, 28)
+TODAY = date(2026, 12, 10)
+FAKE_KEY = "TESTKEY123"
 
 
-def _payload(close=336.91, prev_day_close=336.91, last_trade_time="2026-07-27T16:00:00"):
-    # Real shape from cdn.cboe.com delayed_quotes (AAPL, observed 2026-07-28).
+def _quote(price="97.0500", latest_trading_day="2026-12-08", symbol="KO"):
+    # Real shape from GLOBAL_QUOTE (KO, observed 2026-12-09): string values
+    # under numbered keys; the date carries no time of day.
     return {
-        "timestamp": "2026-07-28 06:13:32",
-        "data": {
-            "symbol": "AAPL",
-            "current_price": 337.308,
-            "close": close,
-            "prev_day_close": prev_day_close,
-            "last_trade_time": last_trade_time,
-        },
-        "symbol": "AAPL",
+        "Global Quote": {
+            "01. symbol": symbol,
+            "05. price": price,
+            "07. latest trading day": latest_trading_day,
+            "08. previous close": "96.3400",
+        }
     }
 
 
-# --- _fetch_cboe_close ------------------------------------------------------
+# --- _fetch_av_close --------------------------------------------------------
 
 
 def test_close_happy_path(monkeypatch):
-    monkeypatch.setattr(fetch, "_cboe_get_json", lambda t: _payload())
-    price, field, last_trade = fetch._fetch_cboe_close("AAPL", TODAY)
-    assert price == 336.91
-    assert field == "close"
-    assert last_trade == "2026-07-27T16:00:00"
+    monkeypatch.setattr(fetch, "_av_quote_json", lambda t, k: _quote())
+    price, latest_trading_day = fetch._fetch_av_close("KO", TODAY, FAKE_KEY)
+    assert price == 97.05
+    assert latest_trading_day == "2026-12-08"
 
 
-def test_missing_ticker_hard_fails_and_names_override(monkeypatch):
-    def boom(_):
-        raise OSError("HTTP Error 403: Forbidden")
+RATE_LIMIT = (
+    "We have detected your API key as TESTKEY123 and our standard API rate "
+    "limit is 25 requests per day. Please subscribe to any of the premium plans "
+    "at https://www.alphavantage.co/premium/ to instantly remove all daily rate limits."
+)
 
-    monkeypatch.setattr(fetch, "_cboe_get_json", boom)
+
+@pytest.mark.parametrize("vendor_key", ["Information", "Note", "Error Message"])
+def test_vendor_message_hard_fails_verbatim_with_key_redacted(monkeypatch, vendor_key):
+    monkeypatch.setattr(fetch, "_av_quote_json", lambda t, k: {vendor_key: RATE_LIMIT})
+    with pytest.raises(FetchError) as exc:
+        fetch._fetch_av_close("KO", TODAY, FAKE_KEY)
+    msg = str(exc.value)
+    assert FAKE_KEY not in msg
+    assert f"{vendor_key}: We have detected your API key as <redacted> and our standard" in msg
+    assert "25 requests per day" in msg
+    assert "--market-cap" in msg
+
+
+@pytest.mark.parametrize("price", ["0.0000", "-3.2", "abc", None])
+def test_non_positive_or_missing_price_hard_fails(monkeypatch, price):
+    monkeypatch.setattr(fetch, "_av_quote_json", lambda t, k: _quote(price=price))
+    with pytest.raises(FetchError, match=r"05\. price.*--market-cap"):
+        fetch._fetch_av_close("KO", TODAY, FAKE_KEY)
+
+
+def test_unknown_ticker_empty_quote_hard_fails(monkeypatch):
+    # GLOBAL_QUOTE answers an unknown symbol with an empty quote object.
+    monkeypatch.setattr(fetch, "_av_quote_json", lambda t, k: {"Global Quote": {}})
     with pytest.raises(FetchError, match=r"--market-cap"):
-        fetch._fetch_cboe_close("ZZZZQQ", TODAY)
+        fetch._fetch_av_close("ZZZZQQ", TODAY, FAKE_KEY)
+
+
+@pytest.mark.parametrize("day", [None, "", "12/08/2026", "2026-13-01"])
+def test_unparseable_latest_trading_day_hard_fails(monkeypatch, day):
+    monkeypatch.setattr(fetch, "_av_quote_json", lambda t, k: _quote(latest_trading_day=day))
+    with pytest.raises(FetchError, match=r"07\. latest trading day.*--market-cap"):
+        fetch._fetch_av_close("KO", TODAY, FAKE_KEY)
 
 
 def test_stale_quote_hard_fails(monkeypatch):
     monkeypatch.setattr(
-        fetch, "_cboe_get_json", lambda t: _payload(last_trade_time="2026-07-20T16:00:00")
+        fetch, "_av_quote_json", lambda t, k: _quote(latest_trading_day="2026-12-04")
     )
-    with pytest.raises(FetchError, match=r"8 calendar days old"):
-        fetch._fetch_cboe_close("AAPL", TODAY)
+    with pytest.raises(FetchError, match=r"6 calendar days old.*--market-cap"):
+        fetch._fetch_av_close("KO", TODAY, FAKE_KEY)
 
 
 def test_staleness_boundary_five_days_ok(monkeypatch):
     monkeypatch.setattr(
-        fetch, "_cboe_get_json", lambda t: _payload(last_trade_time="2026-07-23T16:00:00")
+        fetch, "_av_quote_json", lambda t, k: _quote(latest_trading_day="2026-12-05")
     )
-    price, _, _ = fetch._fetch_cboe_close("AAPL", TODAY)
-    assert price == 336.91
+    price, day = fetch._fetch_av_close("KO", TODAY, FAKE_KEY)
+    assert (price, day) == (97.05, "2026-12-05")
 
 
-def test_zero_close_falls_to_prev_day_close(monkeypatch):
-    monkeypatch.setattr(
-        fetch, "_cboe_get_json", lambda t: _payload(close=0.0, prev_day_close=101.5)
-    )
-    price, field, _ = fetch._fetch_cboe_close("AAPL", TODAY)
-    assert price == 101.5
-    assert field == "prev_day_close"
+def test_quote_for_another_symbol_hard_fails(monkeypatch):
+    monkeypatch.setattr(fetch, "_av_quote_json", lambda t, k: _quote(symbol="KOF"))
+    with pytest.raises(FetchError, match=r"'KOF'.*--market-cap"):
+        fetch._fetch_av_close("KO", TODAY, FAKE_KEY)
 
 
-def test_no_usable_price_hard_fails(monkeypatch):
-    monkeypatch.setattr(
-        fetch, "_cboe_get_json", lambda t: _payload(close=0.0, prev_day_close=None)
-    )
-    with pytest.raises(FetchError, match=r"no usable close price"):
-        fetch._fetch_cboe_close("AAPL", TODAY)
+def test_network_failure_hard_fails_without_echoing_the_url(monkeypatch):
+    def boom(t, k):
+        raise OSError(f"HTTP Error 503 for https://x/query?apikey={k}")
 
-
-def test_unparseable_last_trade_time_hard_fails(monkeypatch):
-    monkeypatch.setattr(
-        fetch, "_cboe_get_json", lambda t: _payload(last_trade_time=None)
-    )
-    with pytest.raises(FetchError, match=r"last_trade_time"):
-        fetch._fetch_cboe_close("AAPL", TODAY)
+    monkeypatch.setattr(fetch, "_av_quote_json", boom)
+    with pytest.raises(FetchError) as exc:
+        fetch._fetch_av_close("KO", TODAY, FAKE_KEY)
+    assert FAKE_KEY not in str(exc.value)
+    assert exc.value.__cause__ is None and exc.value.__suppress_context__
+    assert "OSError" in str(exc.value) and "--market-cap" in str(exc.value)
 
 
 # --- manual override --------------------------------------------------------
@@ -231,32 +255,71 @@ def test_freshest_share_count_no_source_hard_fails():
         )
 
 
-# --- yfinance cross-check (optional, never load-bearing) --------------------
+# --- Alpha Vantage SHARES_OUTSTANDING witness --------------------------------
 
 
-def test_crosscheck_unavailable_warns_not_fails(monkeypatch):
-    def boom(_):
-        raise RuntimeError("yfinance broke again")
+def _shares(rows=None, symbol="KO", status="success"):
+    # Real shape from SHARES_OUTSTANDING (KO, observed 2026-12-11): rows newest
+    # first, counts as strings, basic and diluted per quarter-end date.
+    if rows is None:
+        rows = [
+            ("2026-09-30", "4314000000", "4314000000"),
+            ("2026-06-30", "4313000000", "4313000000"),
+            ("2025-03-28", "4313000000", "4302000000"),
+        ]
+    return {
+        "symbol": symbol,
+        "status": status,
+        "data": [
+            {"date": d, "shares_outstanding_diluted": dil, "shares_outstanding_basic": basic}
+            for d, dil, basic in rows
+        ],
+    }
 
-    monkeypatch.setattr(fetch, "_yfinance_reference_cap", boom)
-    warnings: list = []
-    check = fetch._yfinance_crosscheck("KO", 3.6e11, warnings)
-    assert check is None
-    assert len(warnings) == 1
-    assert warnings[0]["severity"] == "WARN"
-    assert warnings[0]["code"] == "yfinance-crosscheck-unavailable"
+
+def test_witness_records_av_share_count_priced_at_the_same_close(monkeypatch):
+    monkeypatch.setattr(fetch, "_av_shares_json", lambda t, k: _shares())
+    check = fetch._av_shares_witness("KO", 97.05, 4.2e11, FAKE_KEY)
+    assert set(check) == {"derived", "reference", "reference_source", "deviation_pct"}
+    assert check["derived"] == 4.2e11
+    # 97.05 x 4,314,000,000 basic shares (latest row, 2026-09-30).
+    assert check["reference"] == pytest.approx(418_673_700_000.0)
+    assert check["deviation_pct"] == pytest.approx(0.31679, rel=1e-3)
+    assert "SHARES_OUTSTANDING" in check["reference_source"]
+    assert "2026-09-30" in check["reference_source"]
 
 
-def test_crosscheck_available_records_deviation(monkeypatch):
-    monkeypatch.setattr(
-        fetch, "_yfinance_reference_cap", lambda t: (3.5e11, "yfinance:fast_info.market_cap")
-    )
-    warnings: list = []
-    check = fetch._yfinance_crosscheck("KO", 3.6e11, warnings)
-    assert warnings == []
-    assert check["reference"] == 3.5e11
-    assert check["derived"] == 3.6e11
-    assert check["deviation_pct"] == pytest.approx((3.6e11 - 3.5e11) / 3.5e11 * 100)
+BASIC = r"shares_outstanding_basic"
+
+
+def _boom(t, k):
+    raise OSError(f"HTTP Error 500 for https://x/query?apikey={k}")
+
+
+@pytest.mark.parametrize(
+    "seam, match",
+    [
+        (lambda t, k: {"Information": RATE_LIMIT}, r"25 requests per day"),
+        (lambda t, k: {}, r"no share count"),
+        (lambda t, k: _shares(rows=[]), r"no share count"),
+        (lambda t, k: _shares(status="error"), r"no share count"),
+        (lambda t, k: _shares(rows=[("2026-09-30", "4314000000", "None")]), BASIC),
+        (lambda t, k: _shares(rows=[("2026-09-30", "4314000000", "0")]), BASIC),
+        (lambda t, k: _shares(rows=[("Q3", "4314000000", "4314000000")]), r"date"),
+        (lambda t, k: _shares(symbol="KOF"), r"'KOF'"),
+        (_boom, r"OSError"),
+    ],
+    ids=["rate-limit", "empty-body", "no-rows", "status", "basic-none", "basic-zero",
+         "bad-date", "symbol", "http-error"],
+)
+def test_witness_unavailable_hard_fails_and_names_override(monkeypatch, seam, match):
+    # #134: the key is required anyway, so an unreachable witness is no longer
+    # a WARN — the derived cap never stands uncorroborated.
+    monkeypatch.setattr(fetch, "_av_shares_json", seam)
+    with pytest.raises(FetchError, match=match) as exc:
+        fetch._av_shares_witness("KO", 97.05, 4.2e11, FAKE_KEY)
+    assert "--market-cap" in str(exc.value)
+    assert FAKE_KEY not in str(exc.value)
 
 
 # --- witness gate -----------------------------------------------------
@@ -266,22 +329,18 @@ def test_witness_gate_hard_fails_past_tolerance():
     check = {
         "derived": 6.891e10,
         "reference": 4.986e11,
-        "reference_source": "yfinance:fast_info.market_cap",
+        "reference_source": "alphavantage:SHARES_OUTSTANDING.shares_outstanding_basic@...",
         "deviation_pct": -86.2,
     }
     with pytest.raises(FetchError, match=r"-86\.2%.*--market-cap"):
-        fetch._gate_market_cap_witness("MA", 6.891e10, "derived:cboe...", check)
+        fetch._gate_market_cap_witness("MA", 6.891e10, "derived:alphavantage...", check)
 
 
 def test_witness_gate_passes_within_tolerance():
     check = {
         "derived": 3.6e11,
         "reference": 3.5e11,
-        "reference_source": "yfinance:fast_info.market_cap",
+        "reference_source": "alphavantage:SHARES_OUTSTANDING.shares_outstanding_basic@...",
         "deviation_pct": 2.9,
     }
-    fetch._gate_market_cap_witness("KO", 3.6e11, "derived:cboe...", check)
-
-
-def test_witness_gate_skips_when_witness_unavailable():
-    fetch._gate_market_cap_witness("KO", 3.6e11, "derived:cboe...", None)
+    fetch._gate_market_cap_witness("KO", 3.6e11, "derived:alphavantage...", check)

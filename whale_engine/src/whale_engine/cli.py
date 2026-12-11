@@ -1,6 +1,8 @@
 """Two-phase CLI, one engine, many whales.
 
-  <prog> fetch TICKER      networked: EDGAR + Cboe quote -> snapshots/TICKER-DATE.json
+  <prog> fetch TICKER      networked: EDGAR + Alpha Vantage quote -> snapshots/
+                           TICKER-DATE.json (needs EDGAR_IDENTITY and
+                           ALPHAVANTAGE_API_KEY; 2 of the key's 25 calls/day)
     ... --sector-only      networked: EDGAR SIC code only -> snapshots/sectors/
                            TICKER-DATE.json (portfolio sector grouping; unscorable)
   <prog> diagnose TICKER   offline: latest (or --snapshot) snapshot -> diagnostic JSON
@@ -251,7 +253,8 @@ def main(argv: list[str] | None = None, *, prog: str = "whale", whale: str | Non
         "--market-cap",
         type=float,
         dest="market_cap",
-        help="manual market-cap override in dollars (skips the Cboe quote; "
+        help="manual market-cap override in dollars (skips the Alpha Vantage "
+        "quote and witness, and needs no ALPHAVANTAGE_API_KEY; "
         "provenance 'manual:owner-supplied')",
     )
     p_fetch.add_argument(

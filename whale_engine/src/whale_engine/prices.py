@@ -63,11 +63,11 @@ class PriceFetchError(FetchError):
     """Alpha Vantage price history could not be fetched or trusted."""
 
 
-def _require_api_key() -> str:
+def _require_api_key(purpose: str = "price history") -> str:
     key = os.environ.get(API_KEY_ENV, "").strip()
     if not key:
         raise PriceFetchError(
-            f"{API_KEY_ENV} is not set. Alpha Vantage price history needs a key "
+            f"{API_KEY_ENV} is not set. Alpha Vantage {purpose} needs a key "
             f"(free, instant signup at https://www.alphavantage.co/support/), "
             f'e.g. export {API_KEY_ENV}="YOUR_KEY"'
         )
@@ -117,23 +117,29 @@ def last_completed_week_start(today: date) -> date:
 # --- network seam -----------------------------------------------------------
 
 
-def _av_get_json(symbol: str, api_key: str) -> dict:
-    """One keyed GET against Alpha Vantage. Network seam for tests.
+def av_request(function: str, symbol: str, api_key: str) -> dict:
+    """One keyed GET of an Alpha Vantage `function` for `symbol`.
 
     The key rides in the query string, so nothing built here — URL included —
-    may reach a log or an exception message.
+    may reach a log or an exception message. Shared with the snapshot fetch's
+    market-cap quote and share-count witness (fetch.py).
     """
     import urllib.parse
     import urllib.request
 
     query = urllib.parse.urlencode(
-        {"function": SERIES, "symbol": symbol, "apikey": api_key}
+        {"function": function, "symbol": symbol, "apikey": api_key}
     )
     req = urllib.request.Request(
-        f"{API_URL}?{query}", headers={"User-Agent": "whale-engine price fetch"}
+        f"{API_URL}?{query}", headers={"User-Agent": "whale-engine fetch"}
     )
     with urllib.request.urlopen(req, timeout=60) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _av_get_json(symbol: str, api_key: str) -> dict:
+    """One keyed weekly-adjusted GET against Alpha Vantage. Network seam for tests."""
+    return av_request(SERIES, symbol, api_key)
 
 
 # --- parser -----------------------------------------------------------------

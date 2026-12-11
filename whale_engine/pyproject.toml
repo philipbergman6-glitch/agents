@@ -5,7 +5,6 @@ description = "Deterministic whale-style company-diagnosis engine (SEC EDGAR dat
 requires-python = ">=3.11"
 dependencies = [
     "edgartools>=5.43.0",
-    "yfinance>=0.2.50",
 ]
 
 [project.scripts]

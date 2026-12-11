@@ -1,8 +1,8 @@
 """fetch_snapshot end to end over a fake edgartools company (offline).
 
-The network seams (`_edgar_company`, `_cboe_get_json`,
-`_yfinance_reference_cap`, the filings-text and Form 4 collectors) are
-monkeypatched; everything between them — quarter dedupe, TTM assembly,
+The network seams (`_edgar_company`, the two Alpha Vantage seams
+`_av_quote_json` and `_av_shares_json`, the filings-text and Form 4
+collectors) are monkeypatched; everything between them — quarter dedupe, TTM assembly,
 balance matching, annual periods, market cap derivation, snapshot shape and
 the validation section — runs for real. The fake company answers the same
 three questions edgartools does: `get_ttm`, `facts.query().by_concept()` and
@@ -15,13 +15,28 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
-from whale_engine import fetch
+from whale_engine import fetch, prices
 from whale_engine.fetch import FetchError, fetch_snapshot
 
 TODAY = date(2026, 7, 27)
 LATEST_WINDOW = date(2026, 3, 31)  # what EDGAR has actually filed by TODAY
 SHARES = 1_000_000.0
 PRICE = 50.0
+AV_SHARES = SHARES  # Alpha Vantage agrees with the filed count by default
+
+
+def _av_shares(ticker, basic):
+    return {
+        "symbol": ticker,
+        "status": "success",
+        "data": [
+            {
+                "date": "2026-03-31",
+                "shares_outstanding_diluted": str(int(basic)),
+                "shares_outstanding_basic": str(int(basic)),
+            }
+        ],
+    }
 
 
 def _quarter_ends(latest: date, n: int) -> list[date]:
@@ -141,14 +156,27 @@ class FakeCompany:
 @pytest.fixture
 def offline_seams(monkeypatch):
     monkeypatch.setenv("EDGAR_IDENTITY", "Test Runner test@example.com")
-    monkeypatch.setattr(
-        fetch,
-        "_cboe_get_json",
-        lambda ticker: {"data": {"close": PRICE, "last_trade_time": f"{TODAY}T16:00:00"}},
-    )
-    monkeypatch.setattr(
-        fetch, "_yfinance_reference_cap", lambda ticker: (PRICE * SHARES, "yfinance:fake")
-    )
+    monkeypatch.setenv("ALPHAVANTAGE_API_KEY", "TESTKEY123")
+    calls: list = []
+
+    def quote(ticker, key):
+        calls.append("GLOBAL_QUOTE")
+        return {
+            "Global Quote": {
+                "01. symbol": ticker,
+                "05. price": f"{PRICE:.4f}",
+                "07. latest trading day": TODAY.isoformat(),
+            }
+        }
+
+    def shares(ticker, key):
+        calls.append("SHARES_OUTSTANDING")
+        return _av_shares(ticker, AV_SHARES)
+
+    monkeypatch.setattr(fetch, "_av_quote_json", quote)
+    monkeypatch.setattr(fetch, "_av_shares_json", shares)
+    # The free tier's ~1 request/second burst limit: record the pause, don't sleep.
+    monkeypatch.setattr(prices, "_pause", lambda seconds: calls.append(f"pause {seconds}"))
     monkeypatch.setattr(fetch, "_edgartools_version", lambda: "0.0-test")
     monkeypatch.setattr(
         "whale_engine.filings_text.extract_filings_text", lambda company, ticker: (None, [])
@@ -156,6 +184,7 @@ def offline_seams(monkeypatch):
     monkeypatch.setattr(
         "whale_engine.insider.collect_insider_activity", lambda company, today: (None, None)
     )
+    return calls
 
 
 def test_happy_path_builds_a_complete_snapshot(offline_seams, monkeypatch):
@@ -181,9 +210,25 @@ def test_happy_path_builds_a_complete_snapshot(offline_seams, monkeypatch):
 
     # Market cap is derived from the pinned price and the freshest filed count.
     assert snap["market_cap"] == PRICE * SHARES
-    assert snap["market_cap_source"].startswith("derived:cboe.close@")
-    assert snap["price_reference"]["price"] == PRICE
+    assert snap["market_cap_source"] == (
+        "derived:alphavantage.global_quote.price@2026-07-27"
+        "xCommonStockSharesOutstanding@2026-03-31"
+    )
+    assert snap["source"]["market_data"] == "alphavantage:GLOBAL_QUOTE (keyed, end-of-day close)"
+    assert snap["price_reference"] == {
+        "source": "alphavantage:global_quote",
+        "price": PRICE,
+        "price_field": "05. price",
+        "latest_trading_day": "2026-07-27",
+        "shares": SHARES,
+        "shares_source": "CommonStockSharesOutstanding@2026-03-31",
+    }
     assert snap["market_cap_check"]["deviation_pct"] == 0.0
+    assert snap["market_cap_check"]["reference_source"].startswith(
+        "alphavantage:SHARES_OUTSTANDING.shares_outstanding_basic@2026-03-31"
+    )
+    # Two of the free key's 25 daily calls, paced past the 1/s burst limit.
+    assert offline_seams == ["GLOBAL_QUOTE", "pause 2.0", "SHARES_OUTSTANDING"]
 
     assert snap["sic"] == "7372" and snap["sic_description"].startswith("Services")
     assert snap["annual_periods"] and snap["annual_periods"][0]["ttm"]["net_income"] == 40e6
@@ -205,3 +250,38 @@ def test_no_share_count_anywhere_hard_fails_the_market_cap(offline_seams, monkey
 
     with pytest.raises(FetchError, match="no share count on EDGAR under any known tag"):
         fetch_snapshot("BARE", today=TODAY)
+
+
+def test_missing_alphavantage_key_hard_fails_before_any_network(offline_seams, monkeypatch):
+    monkeypatch.delenv("ALPHAVANTAGE_API_KEY")
+
+    def no_edgar(ticker):
+        raise AssertionError("EDGAR must not be called without the Alpha Vantage key")
+
+    monkeypatch.setattr(fetch, "_edgar_company", no_edgar)
+    with pytest.raises(FetchError, match=r"ALPHAVANTAGE_API_KEY.*--market-cap"):
+        fetch_snapshot("FAKE", today=TODAY)
+    assert offline_seams == []
+
+
+def test_manual_market_cap_needs_no_alphavantage_key(offline_seams, monkeypatch):
+    monkeypatch.delenv("ALPHAVANTAGE_API_KEY")
+    monkeypatch.setattr(fetch, "_edgar_company", lambda ticker: FakeCompany())
+
+    snap = fetch_snapshot("FAKE", today=TODAY, market_cap_override=5e7)
+
+    assert snap["market_cap"] == 5e7
+    assert snap["market_cap_source"] == "manual:owner-supplied"
+    assert "price_reference" not in snap and "market_cap_check" not in snap
+    assert offline_seams == []  # no Alpha Vantage call at all
+
+
+def test_stale_pre_split_share_count_hard_fails_against_av_witness(offline_seams, monkeypatch):
+    """#77 regression: MA's stale pre-split filed count put the derived cap at
+    ~$68.9B against ~$499B. Here the filed count (1M) is a tenth of Alpha
+    Vantage's (10M): -90% is far past the 25% witness tolerance."""
+    monkeypatch.setattr(fetch, "_edgar_company", lambda ticker: FakeCompany())
+    monkeypatch.setattr(fetch, "_av_shares_json", lambda t, k: _av_shares(t, 10 * SHARES))
+
+    with pytest.raises(FetchError, match=r"deviates -90\.0%.*SHARES_OUTSTANDING.*--market-cap"):
+        fetch_snapshot("FAKE", today=TODAY)

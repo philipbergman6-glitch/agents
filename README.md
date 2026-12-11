@@ -89,8 +89,14 @@ price history. Its narration is a fixed set of pinned sentences with slots.
 ## How to use it
 
 All engine commands run from `whale_engine/`. Fetching needs `EDGAR_IDENTITY`
-(your name + email — the SEC requires it); price history needs a free
-`ALPHAVANTAGE_API_KEY`. Nothing else is networked.
+(your name + email — the SEC requires it) and a free `ALPHAVANTAGE_API_KEY`
+(https://www.alphavantage.co/support/): the market cap is priced from Alpha
+Vantage's end-of-day quote and cross-checked against its share count, 2 of the
+free key's 25 requests a day. Price history uses the same key and budget.
+`--market-cap VALUE` and `--sector-only` need no key. Nothing else is
+networked.
+
+Alpha Vantage's free key is licensed for personal, non-commercial use; firms, advisers, and anyone who passes the output on to others need a commercial agreement with Alpha Vantage.
 
 **In Claude Code:**
 
@@ -104,7 +110,7 @@ All engine commands run from `whale_engine/`. Fetching needs `EDGAR_IDENTITY`
 
 ```bash
 cd whale_engine
-uv run whale fetch AAPL                       # EDGAR filings + Cboe close -> snapshots/AAPL-<date>.json
+uv run whale fetch AAPL                       # EDGAR filings + Alpha Vantage close -> snapshots/AAPL-<date>.json
 uv run whale fetch STUB --sector-only         # SIC code only, for names too young to score
 uv run whale diagnose AAPL --whale buffett    # score a snapshot (offline, deterministic)
 uv run whale diagnose AAPL --whale graham --snapshot snapshots/AAPL-2026-07-27.json
@@ -120,7 +126,7 @@ uv run pytest -q                              # the engine's tests (offline; soc
 ## What lives where
 
 - `whale_engine/` — the Python engine (a `uv`-managed package)
-  - `src/whale_engine/fetch.py` — EDGAR + Cboe fetch, TTM stitching, market-cap derivation
+  - `src/whale_engine/fetch.py` — EDGAR + Alpha Vantage fetch, TTM stitching, market-cap derivation
   - `src/whale_engine/validation.py` — snapshot checks: stitched windows, stale
     fundamentals, share-split renormalization, restatements, market-cap bounds
   - `src/whale_engine/scorers/` — one rubric per whale, each with `RUBRIC_VERSION`
