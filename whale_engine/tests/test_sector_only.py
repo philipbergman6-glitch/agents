@@ -103,6 +103,20 @@ def test_fetch_sector_only_writes_to_sectors_never_the_snapshots_root(
     assert list(tmp_path.glob("*.json")) == []
 
 
+def test_sector_only_needs_no_alphavantage_key(fake_edgar, monkeypatch, tmp_path):
+    # #134: the full fetch requires ALPHAVANTAGE_API_KEY for the market cap;
+    # a SIC-only fetch prices nothing, so it must not.
+    monkeypatch.delenv("ALPHAVANTAGE_API_KEY", raising=False)
+
+    def no_av(*args):
+        raise AssertionError("sector-only must not call Alpha Vantage")
+
+    monkeypatch.setattr(fetch, "_av_quote_json", no_av)
+    monkeypatch.setattr(fetch, "_av_shares_json", no_av)
+    assert main(["fetch", "STUB", "--sector-only", "--snapshots-dir", str(tmp_path)]) == 0
+    assert len(list((tmp_path / "sectors").glob("*.json"))) == 1
+
+
 def test_sector_only_refuses_a_market_cap_override(fake_edgar, tmp_path, capsys):
     rc = main(
         ["fetch", "STUB", "--sector-only", "--market-cap", "1000",

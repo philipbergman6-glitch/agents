@@ -33,7 +33,7 @@ INFO = "INFO"
 # --- market-cap bounds (check 2) -------------------------------------------
 # Loose order-of-magnitude bounds on market_cap / outstanding_shares catch
 # unit-scale corruption (cap reported in thousands, share-count basis
-# mismatch, ...). Snapshots that pin a price_reference (Cboe close x filed
+# mismatch, ...). Snapshots that pin a price_reference (vendor close x filed
 # shares) additionally get the tight cross-check:
 # |market_cap / (shares * price) - 1| <= MARKET_CAP_RELATIVE_TOLERANCE.
 IMPLIED_PRICE_MIN = 0.10  # USD per share
@@ -43,12 +43,14 @@ MARKET_CAP_RELATIVE_TOLERANCE = 0.10
 # reverse). A manual cap has no price_reference, so the ±10% cross-check above
 # can never fire on it — the WARN keeps that bypass honest (truth-in-scoring).
 _MANUAL_MARKET_CAP_SOURCE = "manual:owner-supplied"
-# When a snapshot carries a market_cap_check (yfinance witness, recorded at
-# fetch), a wide disagreement means the derived cap's share basis is corrupt —
-# MA's 2010 pre-split dei fact produced a −86% deviation that was recorded but
-# never gated. Cboe-vs-yfinance timing noise is low single digits; 25%
-# only fires on structural corruption. Fetch imports this same constant to
-# hard-fail at fetch time; witness *absence* stays WARN-only.
+# When a snapshot carries a market_cap_check (a witness cap recorded at fetch:
+# a third-party market cap on pre-#134 snapshots, Alpha Vantage
+# SHARES_OUTSTANDING x the same close since #134), a wide disagreement means
+# the derived cap's share basis is corrupt — MA's 2010 pre-split dei fact
+# produced a −86% deviation that was recorded but never gated (#77). Honest
+# share-count and timing noise is low single digits; 25% only fires on
+# structural corruption. Fetch imports this same constant to hard-fail at
+# fetch time.
 MARKET_CAP_WITNESS_TOLERANCE = 0.25
 
 # --- stale TTM windows (truth-in-scoring/A2) ----------------------------------
@@ -62,7 +64,7 @@ STALE_WINDOW_DAYS = 185
 _WINDOW_END_RE = re.compile(r"TTM window ends (\d{4}-\d{2}-\d{2})")
 
 # --- fundamentals staleness vs the price (truth-in-scoring) -------------------
-# The market cap is near-live (Cboe delayed close); the fundamentals are as of
+# The market cap is near-live (last session's close); the fundamentals are as of
 # periods[0].period_end. Beyond ~a quarter of drift the diagnosis is pricing
 # fresh markets against old books, and must say so.
 FUNDAMENTALS_STALENESS_DAYS = 100
@@ -140,8 +142,9 @@ _DEBT_FIELDS = [("balance", "short_term_debt"), ("balance", "long_term_debt")]
 FETCH_ONLY_CODES = {
     "restatement_402",
     "restatement_guard_unavailable",
-    # Fetch-path findings from the filings sidecar, yfinance
-    # cross-check and Form 4 insider fetch: only observable at
+    # Fetch-path findings from the filings sidecar, the pre-#134
+    # market-cap witness (legacy code: no new fetch emits it, but older
+    # snapshots still carry it) and Form 4 insider fetch: only observable at
     # fetch time, so diagnoses must carry them forward from the snapshot.
     "filings_sidecar_extraction_failed",
     "yfinance-crosscheck-unavailable",
@@ -399,7 +402,7 @@ def _check_market_cap(snapshot: dict, arrays) -> list[dict]:
             )
         ]
     # Tightened cross-check (tightened later): when the snapshot pins its own
-    # price_reference (Cboe close x filed shares), the stored market_cap must
+    # price_reference (vendor close x filed shares), the stored market_cap must
     # re-derive to within MARKET_CAP_RELATIVE_TOLERANCE — anything wider means
     # the snapshot was edited or corrupted after fetch.
     ref = snapshot.get("price_reference") or {}
@@ -420,8 +423,8 @@ def _check_market_cap(snapshot: dict, arrays) -> list[dict]:
                     reference_cap=reference_cap,
                 )
             ]
-    # Witness gate: the fetch records the yfinance cross-check when the
-    # witness is reachable; a deviation past MARKET_CAP_WITNESS_TOLERANCE means
+    # Witness gate: the fetch records the witness cross-check
+    # (market_cap_check); a deviation past MARKET_CAP_WITNESS_TOLERANCE means
     # the derived cap's share basis is corrupt (stale pre-split dei fact, wrong
     # share class). ERROR — scorers must walk away, not price off it.
     check = snapshot.get("market_cap_check") or {}

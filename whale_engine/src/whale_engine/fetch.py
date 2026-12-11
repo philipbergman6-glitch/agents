@@ -1,22 +1,25 @@
-"""Networked phase: SEC EDGAR (edgartools) + Cboe delayed quote -> snapshot JSON.
+"""Networked phase: SEC EDGAR (edgartools) + Alpha Vantage quote -> snapshot JSON.
 
 The snapshot is the only artifact `diagnose` ever reads. Everything fetched is
 recorded verbatim with the XBRL tag it came from, so any number in a diagnosis
 can be traced back to a filing.
 
-Market cap (market-cap sourcing decision): derived as Cboe delayed close x the freshest
-*filed* EDGAR share count (freshest across dei cover page, filing cover sums,
-us-gaap counts, and the weighted-average proxy) — never sourced from
-yfinance. A Cboe miss or a stale quote (last trade > QUOTE_STALENESS_DAYS
-calendar days) is a hard FetchError; the only alternative path is the explicit
---market-cap manual override (provenance "manual:owner-supplied"). yfinance is
-an optional cross-check witness: if importable it contributes a
-market_cap_check block, if not the snapshot carries a WARN entry — its absence
-is never load-bearing, but when it IS present and disagrees past
-validation.MARKET_CAP_WITNESS_TOLERANCE the fetch hard-fails: a
-disagreement that wide means the derived share basis is corrupt. The fetched
-price + quote timestamp are pinned in the snapshot (price_reference) like all
-other raw data, so diagnose stays deterministic.
+Market cap (market-cap sourcing decision, re-sourced by #134): derived as the
+Alpha Vantage GLOBAL_QUOTE end-of-day close x the freshest *filed* EDGAR share
+count (freshest across dei cover page, filing cover sums, us-gaap counts, and
+the weighted-average proxy). It needs $ALPHAVANTAGE_API_KEY (never echoed) and
+costs two of the free key's 25 requests/day, a budget shared with
+`whale prices`. A missing key, a vendor message (rate limit, premium notice),
+a non-positive price or a stale quote (latest trading day >
+QUOTE_STALENESS_DAYS calendar days) is a hard FetchError; the only
+alternative path is the explicit --market-cap manual override (provenance
+"manual:owner-supplied"), which needs no key. The derived cap is witnessed by
+Alpha Vantage SHARES_OUTSTANDING priced at the same close (market_cap_check):
+the witness is required — unavailable is a hard FetchError — and a
+disagreement past validation.MARKET_CAP_WITNESS_TOLERANCE hard-fails, because
+a gap that wide means the filed share basis is corrupt (#77). The fetched
+price + latest trading day are pinned in the snapshot (price_reference) like
+all other raw data, so diagnose stays deterministic.
 
 Sign conventions follow the upstream ai-hedge-fund heuristics (financialdatasets style):
 - capital_expenditure: negative = cash out
@@ -43,7 +46,7 @@ from __future__ import annotations
 import os
 from datetime import date, timedelta
 
-from . import validation
+from . import prices, validation
 from .errors import FetchError
 
 # TTM flow concepts: engine field -> ordered XBRL tag fallbacks.
@@ -180,19 +183,27 @@ MAX_FALLBACK_FILINGS = 24
 COVER_SHARES_TAG = "EntityCommonStockSharesOutstanding"
 # A raw sum of per-class counts ignores conversion ratios (V's B/C convert to
 # A at ~1.6x/1x), so it can sit ~5-10% off the market's as-converted count.
-# Anything beyond this factor vs yfinance means classes were double-counted,
-# missed, or include preferred — corrupt, so hard-fail.
+# Anything beyond this factor vs EDGAR's weighted-average-basic count means
+# classes were double-counted, missed, or include preferred — corrupt, so
+# hard-fail.
 SHARES_MISMATCH_FACTOR = 1.4
 _ANNUAL_DAYS = (350, 380)
 _END_MATCH_DAYS = 5
 
-# --- market cap: Cboe delayed quote ----------------------------
-# First-party keyless CDN endpoint backing Cboe's own quote pages. One JSON
-# GET, ~4 fields used; unknown tickers return HTTP 403.
-CBOE_QUOTE_URL = "https://cdn.cboe.com/api/global/delayed_quotes/quotes/{ticker}.json"
-# Last trade older than this many calendar days means halted/delisted/stale
+# --- market cap: Alpha Vantage quote + share-count witness (#134) ----------
+# Cboe's quote CDN is not worked around: its notice and terms forbid it (see
+# research/market-cap-source-134-2026.md).
+# Latest trading day older than this many calendar days means halted/delisted/stale
 # feed — hard-fail, never silently use the price.
 QUOTE_STALENESS_DAYS = 5
+AV_QUOTE_FUNCTION = "GLOBAL_QUOTE"
+AV_QUOTE_KEY = "Global Quote"
+AV_SYMBOL_FIELD = "01. symbol"
+AV_SHARES_FUNCTION = "SHARES_OUTSTANDING"
+# Basic, like the filed EDGAR count (dei cover page) it witnesses.
+AV_SHARES_FIELD = "shares_outstanding_basic"
+AV_PRICE_FIELD = "05. price"
+AV_TRADING_DAY_FIELD = "07. latest trading day"
 MARKET_CAP_MANUAL_SOURCE = "manual:owner-supplied"
 
 # --- 8-K Item 4.02 restatement guard (validation check 7) ------
@@ -417,67 +428,163 @@ def _ttm_value(company, tags: list[str], quarter: str):
     return best, best_tag
 
 
-def _cboe_get_json(ticker: str) -> dict:
-    """One keyless GET against the Cboe delayed-quote CDN. Network seam for tests."""
-    import json as _json
-    import urllib.request
-
-    url = CBOE_QUOTE_URL.format(ticker=ticker.upper())
-    req = urllib.request.Request(url, headers={"User-Agent": "whale-engine snapshot fetch"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return _json.loads(resp.read().decode("utf-8"))
-
-
-def _fetch_cboe_close(ticker: str, today: date) -> tuple[float, str, str]:
-    """Cboe delayed close for ticker: (price, price_field, last_trade_time).
-
-    Hard-fails (FetchError) on any miss — unknown ticker (Cboe answers 403),
-    network failure, missing/non-positive price, or a last trade older than
-    QUOTE_STALENESS_DAYS calendar days. No silent fallback; the error names
-    the --market-cap manual override.
-    """
+def _require_av_key(ticker: str) -> str:
+    """$ALPHAVANTAGE_API_KEY for the market-cap quote and witness. Never echoed."""
     try:
-        payload = _cboe_get_json(ticker)
-    except Exception as e:
+        return prices._require_api_key("the market-cap quote")
+    except FetchError as e:
         raise FetchError(
-            f"{ticker}: Cboe delayed-quote fetch failed "
-            f"({type(e).__name__}: {e}). Check the ticker symbol, retry, or "
-            "pass --market-cap VALUE to override manually."
-        ) from e
+            f"{ticker}: {e} — or pass --market-cap VALUE to override manually."
+        ) from None
 
-    data = payload.get("data") or {}
-    price: float | None = None
-    price_field = ""
-    for field in ("close", "prev_day_close"):
-        value = data.get(field)
-        if value:
-            price, price_field = float(value), field
-            break
-    if price is None or price <= 0:
+
+def _redact(text: str, api_key: str) -> str:
+    return text.replace(api_key, "<redacted>") if api_key else text
+
+
+def _raise_on_vendor_message(
+    ticker: str, function: str, payload, api_key: str
+) -> None:
+    """Hard-fail on a 200 that carries a vendor message instead of data.
+
+    Alpha Vantage answers a rate limit (25 requests/day, ~1/s burst, shared
+    with `whale prices`), a premium-only call or an unknown call with HTTP 200
+    and an Information/Note/Error Message body. The message is surfaced
+    verbatim so the user sees the vendor's own reason, with the key redacted.
+    """
+    message = prices._vendor_message(payload) if isinstance(payload, dict) else None
+    if message is None:
+        return
+    raise FetchError(
+        f"{ticker}: Alpha Vantage {function} returned no data — vendor said "
+        f"[{_redact(message, api_key)}]. Retry later, or pass "
+        "--market-cap VALUE to override manually."
+    )
+
+
+def _av_quote_json(ticker: str, api_key: str) -> dict:
+    """One Alpha Vantage GLOBAL_QUOTE GET. Network seam for tests."""
+    return prices.av_request(AV_QUOTE_FUNCTION, ticker.upper(), api_key)
+
+
+def _fetch_av_close(ticker: str, today: date, api_key: str) -> tuple[float, str]:
+    """Alpha Vantage end-of-day close for ticker: (price, latest_trading_day)."""
+    try:
+        payload = _av_quote_json(ticker, api_key)
+    except Exception as e:
+        # Never surface the exception text: a urllib error repeats the URL,
+        # and the URL carries the API key.
         raise FetchError(
-            f"{ticker}: Cboe quote carries no usable close price "
-            f"(close={data.get('close')!r}, prev_day_close={data.get('prev_day_close')!r}). "
-            "Pass --market-cap VALUE to override manually."
+            f"{ticker}: Alpha Vantage {AV_QUOTE_FUNCTION} request failed "
+            f"({type(e).__name__}). Check the ticker symbol and network, retry, "
+            "or pass --market-cap VALUE to override manually."
+        ) from None
+    _raise_on_vendor_message(ticker, AV_QUOTE_FUNCTION, payload, api_key)
+    quote = payload.get(AV_QUOTE_KEY) if isinstance(payload, dict) else None
+    if not quote:
+        raise FetchError(
+            f"{ticker}: Alpha Vantage {AV_QUOTE_FUNCTION} returned no quote "
+            "(unknown symbol?). Check the ticker symbol, or pass "
+            "--market-cap VALUE to override manually."
+        )
+    raw_price = quote.get(AV_PRICE_FIELD)
+    try:
+        price = float(raw_price)
+    except (TypeError, ValueError):
+        price = None
+    if price is None or not price > 0:
+        raise FetchError(
+            f"{ticker}: Alpha Vantage quote carries no usable '{AV_PRICE_FIELD}' "
+            f"({raw_price!r}). Pass --market-cap VALUE to override manually."
+        )
+    symbol = str(quote.get(AV_SYMBOL_FIELD) or ticker).upper()
+    if symbol != ticker.upper():
+        raise FetchError(
+            f"{ticker}: Alpha Vantage quote is for symbol {symbol!r} — refusing a "
+            f"price that does not belong to {ticker}. Pass --market-cap VALUE "
+            "to override manually."
         )
 
-    last_trade = data.get("last_trade_time")
+    raw_day = quote.get(AV_TRADING_DAY_FIELD)
     try:
-        trade_date = date.fromisoformat(str(last_trade)[:10])
-    except (TypeError, ValueError):
+        trade_date = date.fromisoformat(str(raw_day))
+    except ValueError:
         raise FetchError(
-            f"{ticker}: Cboe quote has no parseable last_trade_time "
-            f"({last_trade!r}) — cannot verify quote freshness. "
-            "Pass --market-cap VALUE to override manually."
+            f"{ticker}: Alpha Vantage quote has no parseable "
+            f"'{AV_TRADING_DAY_FIELD}' ({raw_day!r}) — cannot verify quote "
+            "freshness. Pass --market-cap VALUE to override manually."
         ) from None
     age_days = (today - trade_date).days
     if age_days > QUOTE_STALENESS_DAYS:
         raise FetchError(
-            f"{ticker}: Cboe last trade {last_trade} is {age_days} calendar "
-            f"days old (limit {QUOTE_STALENESS_DAYS}) — halted, delisted, or a "
-            "stale feed. Refusing the price; pass --market-cap VALUE to "
+            f"{ticker}: Alpha Vantage latest trading day {trade_date} is "
+            f"{age_days} calendar days old (limit {QUOTE_STALENESS_DAYS}) — "
+            "halted, delisted, or a stale feed. Refusing the price; pass "
+            "--market-cap VALUE to override manually."
+        )
+    return price, trade_date.isoformat()
+
+
+def _av_shares_json(ticker: str, api_key: str) -> dict:
+    """One Alpha Vantage SHARES_OUTSTANDING GET. Network seam for tests."""
+    return prices.av_request(AV_SHARES_FUNCTION, ticker.upper(), api_key)
+
+
+def _av_shares_witness(ticker: str, price: float, derived_cap: float, api_key: str) -> dict:
+    """Witness for the derived cap: Alpha Vantage's own share count, priced at
+    the same GLOBAL_QUOTE close, so the deviation is a pure share-count check.
+    """
+    try:
+        payload = _av_shares_json(ticker, api_key)
+    except Exception as e:
+        # The URL carries the key: never surface the exception text.
+        raise FetchError(
+            f"{ticker}: Alpha Vantage {AV_SHARES_FUNCTION} request failed "
+            f"({type(e).__name__}); the share-count witness is required. Retry, "
+            "or pass --market-cap VALUE to override manually."
+        ) from None
+    _raise_on_vendor_message(ticker, AV_SHARES_FUNCTION, payload, api_key)
+
+    def refuse(reason: str) -> FetchError:
+        return FetchError(
+            f"{ticker}: Alpha Vantage {AV_SHARES_FUNCTION} {reason}; the "
+            "share-count witness is required. Pass --market-cap VALUE to "
             "override manually."
         )
-    return price, price_field, str(last_trade)
+
+    if not isinstance(payload, dict):
+        raise refuse(f"returned {type(payload).__name__}, expected a JSON object")
+    rows = payload.get("data")
+    if payload.get("status") != "success" or not isinstance(rows, list) or not rows:
+        raise refuse("returned no share count (unknown symbol or no coverage)")
+    symbol = str(payload.get("symbol") or ticker).upper()
+    if symbol != ticker.upper():
+        raise refuse(f"answered for symbol {symbol!r}, not {ticker}")
+    dated = []
+    for row in rows:
+        raw = row.get("date") if isinstance(row, dict) else None
+        try:
+            dated.append((date.fromisoformat(str(raw)), row))
+        except ValueError:
+            raise refuse(f"row has an unparseable date {raw!r}") from None
+    as_of, latest = max(dated, key=lambda pair: pair[0])
+    raw_shares = latest.get(AV_SHARES_FIELD)
+    try:
+        shares = float(raw_shares)
+    except (TypeError, ValueError):
+        shares = None
+    if shares is None or not shares > 0:
+        raise refuse(f"latest row ({as_of}) has no usable '{AV_SHARES_FIELD}' ({raw_shares!r})")
+    reference = price * shares
+    return {
+        "derived": derived_cap,
+        "reference": reference,
+        "reference_source": (
+            f"alphavantage:{AV_SHARES_FUNCTION}.{AV_SHARES_FIELD}@{as_of}"
+            f"x{AV_QUOTE_FUNCTION}.price"
+        ),
+        "deviation_pct": (derived_cap - reference) / reference * 100.0,
+    }
 
 
 def _manual_market_cap(value) -> tuple[float, str]:
@@ -491,65 +598,16 @@ def _manual_market_cap(value) -> tuple[float, str]:
     return cap, MARKET_CAP_MANUAL_SOURCE
 
 
-def _yfinance_reference_cap(ticker: str) -> tuple[float, str]:
-    """Optional yfinance witness for the cross-check. Raises if unavailable."""
-    import yfinance as yf
-
-    t = yf.Ticker(ticker)
-    try:
-        mc = t.fast_info["market_cap"]
-        if mc:
-            return float(mc), "yfinance:fast_info.market_cap"
-    except Exception:
-        pass
-    mc = t.info.get("marketCap")
-    if mc:
-        return float(mc), "yfinance:info.marketCap"
-    raise FetchError(f"{ticker}: yfinance returned no market cap")
-
-
-def _yfinance_crosscheck(ticker: str, derived_cap: float, warnings: list) -> dict | None:
-    """Compare the derived cap to yfinance if it happens to work.
-
-    Witness absence is never load-bearing: any failure appends a WARN entry
-    and returns None. When the witness IS available, the caller gates on the
-    recorded deviation, and validation re-checks it offline on every
-    stored snapshot.
-    """
-    try:
-        reference, source = _yfinance_reference_cap(ticker)
-    except Exception as e:
-        warnings.append(
-            {
-                "severity": "WARN",
-                "code": "yfinance-crosscheck-unavailable",
-                "message": (
-                    f"{ticker}: optional yfinance market-cap cross-check "
-                    f"unavailable ({type(e).__name__}: {e}); derived market "
-                    "cap stands uncorroborated."
-                ),
-            }
-        )
-        return None
-    return {
-        "derived": derived_cap,
-        "reference": reference,
-        "reference_source": source,
-        "deviation_pct": (derived_cap - reference) / reference * 100.0,
-    }
-
-
 def _gate_market_cap_witness(
-    ticker: str, market_cap: float, market_cap_source: str, check: dict | None
+    ticker: str, market_cap: float, market_cap_source: str, check: dict
 ) -> None:
-    """Witness gate: refuse a derived cap the yfinance witness contradicts.
+    """Witness gate: refuse a derived cap the Alpha Vantage share-count
+    witness contradicts.
 
     A deviation past MARKET_CAP_WITNESS_TOLERANCE means the filed share basis
-    is corrupt (e.g. a pre-split dei fact). No check (witness unreachable) is
-    not gated — absence stays WARN-only.
+    is corrupt (e.g. #77, MA's stale pre-split dei fact). The witness is
+    required (#134), so there is no absent-witness branch.
     """
-    if check is None:
-        return
     if abs(check["deviation_pct"]) / 100.0 <= validation.MARKET_CAP_WITNESS_TOLERANCE:
         return
     raise FetchError(
@@ -1088,8 +1146,13 @@ def fetch_snapshot(
     """
     # Validate the override before any network work: hard-fail on bad input.
     manual_cap: tuple[float, str] | None = None
+    av_key: str | None = None
     if market_cap_override is not None:
         manual_cap = _manual_market_cap(market_cap_override)
+    else:
+        # The derived cap needs the Alpha Vantage key: fail before any
+        # network work, not after a full EDGAR pass.
+        av_key = _require_av_key(ticker)
 
     warnings: list[dict] = []
 
@@ -1110,7 +1173,7 @@ def fetch_snapshot(
         ticker, company, periods, annual_periods, histories["shares_proxy"], warnings
     )
     market = _derive_market_cap(
-        ticker, today, manual_cap, periods, histories, cover_rows, warnings
+        ticker, today, manual_cap, av_key, periods, histories, cover_rows
     )
     return _assemble_snapshot(
         ticker, company, today, periods, annual_periods, market, share_count_check, warnings
@@ -1301,7 +1364,7 @@ def _fill_filing_fallbacks(
         if (missing_shares or missing_shares_annual) and cover_rows:
             # Sanity-check the raw multi-class sum against EDGAR's own
             # weighted-average-basic count (as-converted, so ~1x for sane
-            # sums) — yfinance is retired from this path.
+            # sums) — no market-data vendor is consulted on this path.
             latest = max(cover_rows, key=lambda r: r[0])
             reference = reference_source = ratio = None
             if shares_proxy_history is not None:
@@ -1367,19 +1430,23 @@ def _derive_market_cap(
     ticker: str,
     today: date,
     manual_cap: tuple[float, str] | None,
+    av_key: str | None,
     periods: list[dict],
     histories: dict,
     cover_rows: list,
-    warnings: list[dict],
 ) -> dict:
-    """Market cap: manual override, else Cboe delayed close x freshest filed
-    EDGAR share count. Cboe miss / stale quote = hard FetchError."""
+    """Market cap: manual override, else the Alpha Vantage GLOBAL_QUOTE close
+    x the freshest filed EDGAR share count, witnessed by Alpha Vantage's own
+    SHARES_OUTSTANDING priced at the same close. Any quote or witness failure
+    is a hard FetchError."""
     price_reference = None
     market_cap_check = None
     if manual_cap is not None:
         market_cap, market_cap_source = manual_cap
         market_data_source = "manual override (--market-cap)"
     else:
+        if av_key is None:
+            raise FetchError(f"{ticker}: derived market cap needs ALPHAVANTAGE_API_KEY.")
         shares, shares_source = _freshest_share_count(
             ticker,
             histories["balance"]["outstanding_shares"],
@@ -1387,23 +1454,25 @@ def _derive_market_cap(
             histories["shares_proxy"],
             date.fromisoformat(periods[0]["period_end"]),
         )
-        price, price_field, last_trade_time = _fetch_cboe_close(ticker, today)
+        price, latest_trading_day = _fetch_av_close(ticker, today, av_key)
         market_cap = price * shares
         market_cap_source = (
-            f"derived:cboe.{price_field}@{last_trade_time}x{shares_source}"
+            f"derived:alphavantage.global_quote.price@{latest_trading_day}x{shares_source}"
         )
-        market_data_source = "cboe:delayed_quotes (keyless CDN, delayed close)"
+        market_data_source = "alphavantage:GLOBAL_QUOTE (keyed, end-of-day close)"
         # Pin the raw price like every other fetched number, so the derived
         # cap is fully re-derivable and validation can bound-check it.
         price_reference = {
-            "source": "cboe:delayed_quotes",
+            "source": "alphavantage:global_quote",
             "price": price,
-            "price_field": price_field,
-            "last_trade_time": last_trade_time,
+            "price_field": AV_PRICE_FIELD,
+            "latest_trading_day": latest_trading_day,
             "shares": shares,
             "shares_source": shares_source,
         }
-        market_cap_check = _yfinance_crosscheck(ticker, market_cap, warnings)
+        # Second call of the fetch: wait out the free tier's ~1/s burst limit.
+        prices._pause(prices.BURST_PAUSE_SECONDS)
+        market_cap_check = _av_shares_witness(ticker, price, market_cap, av_key)
         _gate_market_cap_witness(ticker, market_cap, market_cap_source, market_cap_check)
     return {
         "market_cap": market_cap,

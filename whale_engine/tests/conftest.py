@@ -86,7 +86,7 @@ class NetworkAccessAttempted(RuntimeError):
 
 @pytest.fixture(autouse=True)
 def _no_network(monkeypatch):
-    """Every test runs offline: the networked seams (EDGAR, Cboe, Alpha
+    """Every test runs offline: the networked seams (EDGAR, Alpha
     Vantage) are monkeypatched at the function level, so a real socket means
     a seam was missed. Fail loudly rather than let a test pass on live data
     that will drift."""
