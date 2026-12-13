@@ -90,13 +90,49 @@ price history. Its narration is a fixed set of pinned sentences with slots.
 
 All engine commands run from `whale_engine/`. Fetching needs `EDGAR_IDENTITY`
 (your name + email — the SEC requires it) and a free `ALPHAVANTAGE_API_KEY`
-(https://www.alphavantage.co/support/): the market cap is priced from Alpha
+(https://www.alphavantage.co/support/#api-key): the market cap is priced from Alpha
 Vantage's end-of-day quote and cross-checked against its share count, 2 of the
 free key's 25 requests a day. Price history uses the same key and budget.
 `--market-cap VALUE` and `--sector-only` need no key. Nothing else is
 networked.
 
 Alpha Vantage's free key is licensed for personal, non-commercial use; firms, advisers, and anyone who passes the output on to others need a commercial agreement with Alpha Vantage.
+
+**Getting the Alpha Vantage key.** When the key is missing, every agent that
+would fetch stops before spending a request and shows this guide, word for
+word. The key never goes through the chat: you save it on your own computer.
+
+<!-- AV-KEY-GUIDE:BEGIN -->
+To look up stock prices I need a free key from Alpha Vantage. Here is how to get it and save it on your computer. You do this yourself, outside this chat.
+
+**Get the key**
+
+1. Open this link: https://www.alphavantage.co/support/#api-key
+2. In the box "Which of the following best describes you?", pick the one that fits you.
+3. In the box "Organization", type where you work or study, or just your name.
+4. In the box "Email", type your email address.
+5. Click the button "Get Free API Key".
+6. Your key shows up just under the button. It is a mix of letters and numbers. Leave that page open.
+
+**Save the key (on a Mac)**
+
+7. Press the Command key (⌘) and the Space bar at the same time.
+8. Type Terminal and press Enter. A window opens.
+9. Copy this line and paste it into that window. Do not press Enter yet.
+   ```
+   >> ~/.zshenv echo export ALPHAVANTAGE_API_KEY=
+   ```
+10. Copy your key from the Alpha Vantage page. Paste it right after the = sign, with no space.
+11. Press Enter.
+12. Close the Terminal window.
+13. Come back here and ask me again.
+
+**On Windows:** open the Command Prompt app, type `setx ALPHAVANTAGE_API_KEY` and a space, paste your key right after it, and press Enter. Then close Claude Code and open it again in a new window before you ask me again.
+
+Never paste your key into this chat. It only goes into the Terminal or Command Prompt window.
+
+The free key is for personal, non-commercial use. If you use this for a business, as an adviser, or to pass the results on to other people, you need a commercial agreement with Alpha Vantage.
+<!-- AV-KEY-GUIDE:END -->
 
 **In Claude Code:**
 
