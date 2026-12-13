@@ -221,6 +221,22 @@ def free_cash_flow(
 def analyze_cash_conversion(ttm: dict, stale: dict, tags_used: dict) -> dict:
     """(OCF - |capex|) / net income, TTM. Excluded when OCF, capex or net
     income is None, or when net income or capex is stale."""
+    ni = ttm.get("net_income")
+    missing_cash = [f for f in ("operating_cash_flow", "capital_expenditure") if ttm.get(f) is None]
+    if missing_cash and ni is not None and "net_income" not in stale and ni <= 0:
+        # Owner clarification (Q2, 2026-12-13): a real non-positive profit
+        # fails the part even when a cash input is missing — 0, not excluded.
+        return {
+            "score": 0,
+            "max": PART_MAX,
+            "details": [
+                f"Net income {ni:,.0f} <= 0: cash conversion fails regardless of the "
+                f"missing {', '.join(missing_cash)} (+0)",
+                CASH_PINNED,
+            ],
+            "cash_conversion": None,
+            "small_profit_base": False,
+        }
     reasons = []
     for field in ("operating_cash_flow", "capital_expenditure", "net_income"):
         if ttm.get(field) is None:
@@ -304,7 +320,16 @@ def analyze_interest_cover(
     nonpositive = False
     cover = None
     score = 0
-    if interest is None:
+    if interest is None and operating_income <= 0:
+        # Owner clarification (Q2, 2026-12-13): a real operating loss fails
+        # the part even when interest expense is missing — 0, not excluded.
+        excluded = False
+        details.append(
+            f"Operating income {operating_income:,.0f} <= 0: interest cover fails "
+            "regardless of the missing interest expense (+0) — "
+            + _missing_reason("interest_expense", tags_used)
+        )
+    elif interest is None:
         excluded = True
         details.append(
             "Interest cover excluded: " + _missing_reason("interest_expense", tags_used)

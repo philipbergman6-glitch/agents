@@ -854,3 +854,26 @@ def test_committed_synthetic_fixture_matches_the_builder():
 
     path = Path(__file__).parent / "fixtures" / "smith_synthetic_SYN.json"
     assert json.loads(path.read_text()) == _snapshot()
+
+
+# ---------------------------------------------------------------------------
+# Owner clarification of the signed rubric (Q2, 2026-12-13): a real
+# non-positive profit fails the part even when its ratio input is missing —
+# score 0 with the detail line, not excluded.
+
+
+@pytest.mark.parametrize("kw", [{"ocf": None}, {"capex": None}])
+def test_nonpositive_net_income_scores_zero_even_with_a_missing_cash_input(kw):
+    part = diagnose(_snapshot(net_income=-10.0, **kw))["dimensions"]["cash_conversion"]
+    assert part["score"] == 0
+    assert not part.get("excluded")
+    assert any("Net income" in d and "<= 0" in d for d in part["details"])
+
+
+def test_nonpositive_operating_income_scores_interest_cover_zero_when_interest_missing():
+    r = diagnose(_snapshot(operating_income=-10.0, interest=None))
+    part = r["dimensions"]["interest_cover"]
+    assert part["score"] == 0
+    assert not part.get("excluded")
+    assert any("Operating income" in d and "<= 0" in d for d in part["details"])
+    assert "interest_cover" not in r["data_quality"]["dimensions_affected"]
