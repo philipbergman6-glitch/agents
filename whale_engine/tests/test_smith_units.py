@@ -877,3 +877,28 @@ def test_nonpositive_operating_income_scores_interest_cover_zero_when_interest_m
     assert not part.get("excluded")
     assert any("Operating income" in d and "<= 0" in d for d in part["details"])
     assert "interest_cover" not in r["data_quality"]["dimensions_affected"]
+
+
+def test_nonpositive_net_income_scores_zero_even_with_stale_capex():
+    part = diagnose(_snapshot(net_income=-10.0, stale=("capital_expenditure",)))[
+        "dimensions"]["cash_conversion"]
+    assert part["score"] == 0
+    assert not part.get("excluded")
+
+
+def test_stale_net_income_is_not_usable_so_still_excludes():
+    """The rule needs a *usable* non-positive profit: a stale one excludes."""
+    part = diagnose(_snapshot(net_income=-10.0, stale=("net_income",)))[
+        "dimensions"]["cash_conversion"]
+    assert part["excluded"] is True
+
+
+@pytest.mark.parametrize("interest", [0.0, -5.0])
+def test_nonpositive_operating_income_scores_zero_with_nonpositive_interest(interest):
+    """The interest_expense_nonpositive flag stays, as information."""
+    r = diagnose(_snapshot(operating_income=-10.0, interest=interest))
+    part = r["dimensions"]["interest_cover"]
+    assert part["score"] == 0
+    assert not part.get("excluded")
+    assert any(f.startswith("interest_expense_nonpositive: ") for f in r["flags"])
+    assert "interest_cover" not in r["data_quality"]["dimensions_affected"]

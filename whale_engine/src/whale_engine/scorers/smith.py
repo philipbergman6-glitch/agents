@@ -219,19 +219,24 @@ def free_cash_flow(
 
 
 def analyze_cash_conversion(ttm: dict, stale: dict, tags_used: dict) -> dict:
-    """(OCF - |capex|) / net income, TTM. Excluded when OCF, capex or net
-    income is None, or when net income or capex is stale."""
+    """(OCF - |capex|) / net income, TTM. A usable (present, not stale) net
+    income <= 0 scores 0 whatever the cash inputs' state (owner Q2).
+    Otherwise excluded when OCF, capex or net income is None, or when net
+    income or capex is stale."""
     ni = ttm.get("net_income")
-    missing_cash = [f for f in ("operating_cash_flow", "capital_expenditure") if ttm.get(f) is None]
-    if missing_cash and ni is not None and "net_income" not in stale and ni <= 0:
-        # Owner clarification (Q2, 2026-12-13): a real non-positive profit
-        # fails the part even when a cash input is missing — 0, not excluded.
+    if ni is not None and "net_income" not in stale and ni <= 0:
+        # Owner clarification (Q2, 2026-12-13): a usable non-positive profit
+        # fails the part whatever the state of the cash inputs — 0, never excluded.
+        unusable = [
+            f for f in ("operating_cash_flow", "capital_expenditure") if ttm.get(f) is None
+        ] + (["capital_expenditure (stale)"] if ttm.get("capital_expenditure") is not None
+             and "capital_expenditure" in stale else [])
+        tail = f" (missing or stale: {', '.join(unusable)})" if unusable else ""
         return {
             "score": 0,
             "max": PART_MAX,
             "details": [
-                f"Net income {ni:,.0f} <= 0: cash conversion fails regardless of the "
-                f"missing {', '.join(missing_cash)} (+0)",
+                f"Net income {ni:,.0f} <= 0: cash conversion fails (+0){tail}",
                 CASH_PINNED,
             ],
             "cash_conversion": None,
@@ -254,17 +259,6 @@ def analyze_cash_conversion(ttm: dict, stale: dict, tags_used: dict) -> dict:
             "small_profit_base": False,
         }
     ni = ttm["net_income"]
-    if ni <= 0:
-        return {
-            "score": 0,
-            "max": PART_MAX,
-            "details": [
-                f"Net income {ni:,.0f} <= 0: cash conversion not meaningful (+0)",
-                CASH_PINNED,
-            ],
-            "cash_conversion": None,
-            "small_profit_base": False,
-        }
     fcf = ttm["operating_cash_flow"] - abs(ttm["capital_expenditure"])
     ratio = round(fcf / ni, 2)
     small = ratio > SMALL_PROFIT_BASE_RATIO
@@ -312,48 +306,49 @@ def _concept(provenance: str | None) -> str | None:
 def analyze_interest_cover(
     operating_income: float, interest: float | None, tags_used: dict
 ) -> dict:
-    """TTM operating income / interest expense. Excluded when interest is
-    None (with its `_missing` reason) or <= 0 (flagged). "No debt" is never
-    inferred from the debt fields."""
+    """TTM operating income / interest expense. Operating income <= 0
+    scores 0 whatever interest's state (owner Q2). Otherwise excluded when
+    interest is None (with its `_missing` reason) or <= 0 (flagged either
+    way). "No debt" is never inferred from the debt fields."""
     tag = tags_used.get("interest_expense")
     details: list[str] = []
-    nonpositive = False
-    cover = None
+    cover: float | None = None
     score = 0
-    if interest is None and operating_income <= 0:
+    nonpositive = interest is not None and interest <= 0
+    if interest is not None and interest > 0:
+        cover = round(operating_income / interest, 2)
+    if operating_income <= 0:
         # Owner clarification (Q2, 2026-12-13): a real operating loss fails
-        # the part even when interest expense is missing — 0, not excluded.
+        # the part whatever the state of interest expense — 0, never excluded.
         excluded = False
+        if cover is not None:
+            state = f"interest cover {cover:.2f}x"
+        elif interest is None:
+            state = "regardless of the " + _missing_reason("interest_expense", tags_used)
+        else:
+            state = f"regardless of interest expense {interest:,.0f} <= 0 on file"
         details.append(
             f"Operating income {operating_income:,.0f} <= 0: interest cover fails "
-            "regardless of the missing interest expense (+0) — "
-            + _missing_reason("interest_expense", tags_used)
+            f"(+0) — {state}"
         )
     elif interest is None:
         excluded = True
         details.append(
             "Interest cover excluded: " + _missing_reason("interest_expense", tags_used)
         )
-    elif interest <= 0:
-        excluded = nonpositive = True
+    elif nonpositive:
+        excluded = True
         details.append(
             f"Interest cover excluded: interest expense {interest:,.0f} <= 0 on file"
         )
     else:
+        assert cover is not None
         excluded = False
-        cover = round(operating_income / interest, 2)
-        if operating_income <= 0:
-            score = 0
-            details.append(
-                f"Operating income {operating_income:,.0f} <= 0: interest cover "
-                f"{cover:.2f}x (+0)"
-            )
-        else:
-            score = _tier(cover, INTEREST_COVER_TIERS)
-            details.append(
-                _tier_line("Interest cover", f"{cover:.2f}x", cover,
-                           INTEREST_COVER_TIERS, lambda x: f"{x:.2f}x", score)
-            )
+        score = _tier(cover, INTEREST_COVER_TIERS)
+        details.append(
+            _tier_line("Interest cover", f"{cover:.2f}x", cover,
+                       INTEREST_COVER_TIERS, lambda x: f"{x:.2f}x", score)
+        )
     if _concept(tag) == NONOPERATING_INTEREST_TAG:
         details.append(
             f"Interest expense is filed under {NONOPERATING_INTEREST_TAG}: interest "
