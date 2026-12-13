@@ -99,3 +99,13 @@ def test_header_pins_the_frontmatter_prompt_version(path, header):
     assert header.format(version.group(1)) in text, (
         f"{path}: header does not pin v{version.group(1)}"
     )
+
+
+def test_portfolio_gates_a_step_3_fetch_when_step_2_was_skipped():
+    """An offline/audit run skips step 2 (`whale prices`), but step 3 can still
+    `whale fetch`; the key check must not live only in the skipped step."""
+    text = (REPO / ".claude/agents/portfolio.md").read_text()
+    step3 = text[
+        text.index("3. **Ensure an EDGAR sector source") : text.index("4. **Build the report**")
+    ]
+    assert "If step 2 was skipped" in step3 and "key check before this fetch" in step3
