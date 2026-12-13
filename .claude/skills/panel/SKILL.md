@@ -1,7 +1,7 @@
 ---
 name: panel
 description: Panel diagnosis — /panel TICKER. Runs the engine's `whale panel` summary once, fans out the buffett, graham, lynch, and greenblatt subagents in parallel, and narrates the engine-counted agreement/disagreement view. Never renders a combined verdict.
-PROMPT_VERSION: 3
+PROMPT_VERSION: 4
 ---
 
 Run the four-whale panel on $ARGUMENTS. The engine computes, the whales diagnose, you narrate. Every number you print comes from either the engine's panel JSON or a whale's narration — the Panel section is copied from the JSON, the rest is quoted from the whales.
@@ -10,6 +10,7 @@ Run the four-whale panel on $ARGUMENTS. The engine computes, the whales diagnose
 
 1. Resolve the ticker from the request (e.g. "Apple" → AAPL).
 2. **Fetch once, before fan-out.** From the `whale_engine/` directory, check for a snapshot fetched today: `ls snapshots/<TICKER>-$(date +%F).json`. If missing, run `uv run whale fetch <TICKER>` once (needs network and `EDGAR_IDENTITY`; if unset, ask the user for their name and email — never invent one). Fetching here exists so the whales never race each other or fetch the same ticker twice.
+   - Fetching also needs `ALPHAVANTAGE_API_KEY` (the market cap is priced from Alpha Vantage). Before the fetch, check it once with exactly this command, which prints only `set` or `missing`, never the key: `[ -n "$ALPHAVANTAGE_API_KEY" ] && echo set || echo missing`. If it prints `missing`: do not fetch, do not fan out, and do not run the panel on an older snapshot instead. Output the Alpha Vantage key guide (below) word for word and stop. If `EDGAR_IDENTITY` is unset too, put the name-and-email request first and the guide after it, in the same reply. Nothing else goes in that reply: no header, no panel.
    - If the fetch fails and an older snapshot exists: report the fetch error, tell the user the newest snapshot's date, and proceed only if they say so. A stale panel is all-stale-or-none — never mix snapshot vintages across whales.
    - If the user names a specific snapshot file, skip fetching and use that file everywhere below (the audit/reproducibility path).
 3. **Run the engine summary once.** `uv run whale panel <TICKER> --snapshot <the snapshot file from step 2>` (offline). Keep the JSON: it is the source of the Panel section, the engine-count closer, the unanimity flag, and the snapshot path. If the command exits non-zero, print its stderr and stop — no fan-out, no panel. The snapshot path is `provenance.snapshot`.
@@ -17,9 +18,47 @@ Run the four-whale panel on $ARGUMENTS. The engine computes, the whales diagnose
 5. **Consistency check** — for each whale, compare the engine row (`whales.<name>`: `signal`, `confidence`, `score.total`, `score.max`, `walked_away`) with the whale's own Verdict line. `score.max` is the denominator the whale scored against — the rubric's full `score.max_possible` minus any excluded dimension. All four values match, or the whale walked away in both: proceed silently — the header below is the first line of output. Anything else: print exactly `Consistency check failed: <whale> — engine says <engine signal, confidence, score>; narration says <narrated signal, confidence, score>. Panel stopped.` and stop there — no synthesis, no partial panel. (A whale that errored out of the Agent call rather than walking away is also a stop: print `Consistency check failed: <whale> — no narration returned. Panel stopped.`)
 6. **Narrate** per the output format below. A walk-away (`walked_away: true`, reason in `reason`) is a first-class position, not an error to hide or retry; the panel proceeds over the whales that scored and says so.
 
+# Alpha Vantage key guide
+
+The key is the user's to set, on their own computer, outside this chat. Never ask for the key, never offer to set it for them, and never echo, print, repeat, or write it anywhere. If the user gives you something as their Alpha Vantage key, do not use it in any command and do not repeat it: start your reply with exactly `Please don't paste your key into this chat. I won't use it or repeat it. Save it on your computer with the steps below instead.` Then output the guide and stop.
+
+Output the text between the two marker lines word for word, without the marker lines themselves. It replaces the whole panel: no header, no rows.
+
+<!-- AV-KEY-GUIDE:BEGIN -->
+To look up stock prices I need a free key from Alpha Vantage. Here is how to get it and save it on your computer. You do this yourself, outside this chat.
+
+**Get the key**
+
+1. Open this link: https://www.alphavantage.co/support/#api-key
+2. In the box "Which of the following best describes you?", pick the one that fits you.
+3. In the box "Organization", type where you work or study, or just your name.
+4. In the box "Email", type your email address.
+5. Click the button "Get Free API Key".
+6. Your key shows up just under the button. It is a mix of letters and numbers. Leave that page open.
+
+**Save the key (on a Mac)**
+
+7. Press the Command key (⌘) and the Space bar at the same time.
+8. Type Terminal and press Enter. A window opens.
+9. Copy this line and paste it into that window. Do not press Enter yet.
+   ```
+   >> ~/.zshenv echo export ALPHAVANTAGE_API_KEY=
+   ```
+10. Copy your key from the Alpha Vantage page. Paste it right after the = sign, with no space.
+11. Press Enter.
+12. Close the Terminal window.
+13. Come back here and ask me again.
+
+**On Windows:** open the Command Prompt app, type `setx ALPHAVANTAGE_API_KEY` and a space, paste your key right after it, and press Enter. Then close Claude Code and open it again in a new window before you ask me again.
+
+Never paste your key into this chat. It only goes into the Terminal or Command Prompt window.
+
+The free key is for personal, non-commercial use. If you use this for a business, as an adviser, or to pass the results on to other people, you need a commercial agreement with Alpha Vantage.
+<!-- AV-KEY-GUIDE:END -->
+
 # Output format (~700–950 words total)
 
-0. **Header** — one line, in this exact shape: `panel narration · prompt v3 · panel_version <panel_version from the JSON>`.
+0. **Header** — one line, in this exact shape: `panel narration · prompt v4 · panel_version <panel_version from the JSON>`.
 1. **Panel** — one line per whale, in `provenance.whales` order (buffett, graham, lynch, greenblatt — not the alphabetical key order of `whales`), built from the engine row plus one key-driver phrase quoted from that whale's narration:
    - scored: `**Buffett** — <signal>, <confidence>/100 confidence, <score.total>/<score.max>: <key driver from the narration>.` When `score.max` is below `score.max_possible`, append this note before the full stop, naming the excluded dimension as the whale named it: ` (<dimension> excluded: out of <score.max>, not <score.max_possible>)`.
    - walked away: `**Lynch** — walks away: <reason from the JSON>.`

@@ -1,7 +1,7 @@
 ---
 name: whale-panel
 description: Ask "what would Buffett, Graham, Lynch and Greenblatt say about this stock?" and get four independent, deterministic verdicts scored from SEC filings — never an averaged score. Installs the open-source Whale Panel engine (Python, uv) from GitHub, pulls the company's EDGAR filings, scores them under versioned per-investor rubrics, and reports where the models agree and disagree. Use when a user asks for a Buffett-, Graham-, Lynch- or Greenblatt-style (magic formula) read on a ticker, a value-investing diagnosis, or a "whale panel" on a stock.
-version: 3
+version: 4
 ---
 
 # Whale Panel — install and run
@@ -64,18 +64,57 @@ from another user, never write it to a file unless the user asks you to.
 ## 3b. Alpha Vantage key (required for a fresh fetch)
 
 `whale fetch` prices the market cap from Alpha Vantage, so it needs
-`ALPHAVANTAGE_API_KEY` set in the environment you run in. Check without
-printing it:
+`ALPHAVANTAGE_API_KEY` set in the environment you run in. Before every fetch,
+check it with exactly this command, which prints only `set` or `missing`,
+never the key:
 
 ```bash
-[ -n "$ALPHAVANTAGE_API_KEY" ] && echo "key set" || echo "key missing"
+[ -n "$ALPHAVANTAGE_API_KEY" ] && echo set || echo missing
 ```
 
-If it is missing, tell the user to get a free key at
-https://www.alphavantage.co/support/ and set it in their own shell (for
-example `export ALPHAVANTAGE_API_KEY=...` in their shell profile), then restart
-this session. Do not ask them to paste the key into the chat, never echo it,
-and never write it to a file. Alpha Vantage's free key is licensed for personal, non-commercial use; firms, advisers, and anyone who passes the output on to others need a commercial agreement with Alpha Vantage.
+If it prints `missing`: do not fetch, and do not run the panel on an older
+snapshot instead. Output the guide below word for word, without the marker
+lines, and stop. If `EDGAR_IDENTITY` is also unset, put the step 3
+name-and-email request first and the guide after it, in the same reply.
+
+The key is the user's to set, on their own computer, outside this chat.
+Never ask for the key, never offer to set it for them, and never echo, print,
+repeat, or write it anywhere. If the user gives you something as their Alpha
+Vantage key, do not use it in any command and do not repeat it: start your
+reply with exactly `Please don't paste your key into this chat. I won't use it or repeat it. Save it on your computer with the steps below instead.`
+Then output the guide and stop.
+
+<!-- AV-KEY-GUIDE:BEGIN -->
+To look up stock prices I need a free key from Alpha Vantage. Here is how to get it and save it on your computer. You do this yourself, outside this chat.
+
+**Get the key**
+
+1. Open this link: https://www.alphavantage.co/support/#api-key
+2. In the box "Which of the following best describes you?", pick the one that fits you.
+3. In the box "Organization", type where you work or study, or just your name.
+4. In the box "Email", type your email address.
+5. Click the button "Get Free API Key".
+6. Your key shows up just under the button. It is a mix of letters and numbers. Leave that page open.
+
+**Save the key (on a Mac)**
+
+7. Press the Command key (⌘) and the Space bar at the same time.
+8. Type Terminal and press Enter. A window opens.
+9. Copy this line and paste it into that window. Do not press Enter yet.
+   ```
+   >> ~/.zshenv echo export ALPHAVANTAGE_API_KEY=
+   ```
+10. Copy your key from the Alpha Vantage page. Paste it right after the = sign, with no space.
+11. Press Enter.
+12. Close the Terminal window.
+13. Come back here and ask me again.
+
+**On Windows:** open the Command Prompt app, type `setx ALPHAVANTAGE_API_KEY` and a space, paste your key right after it, and press Enter. Then close Claude Code and open it again in a new window before you ask me again.
+
+Never paste your key into this chat. It only goes into the Terminal or Command Prompt window.
+
+The free key is for personal, non-commercial use. If you use this for a business, as an adviser, or to pass the results on to other people, you need a commercial agreement with Alpha Vantage.
+<!-- AV-KEY-GUIDE:END -->
 
 Each fetch uses 2 of the free key's 25 requests a day. If Alpha Vantage
 refuses (rate limit), the fetch fails with the vendor's message: report it and
@@ -128,7 +167,7 @@ formatted figures, the only lines you quote outside the Panel section.
 The panel JSON and the diagnose JSON are your only sources of figures. Print,
 in this order:
 
-0. **Header** — one line: `whale-panel skill v3 · panel_version <panel_version>`.
+0. **Header** — one line: `whale-panel skill v4 · panel_version <panel_version>`.
 1. **Panel** — one line per whale, in `provenance.whales` order (buffett,
    graham, lynch, greenblatt), each opening with the bolded name, a space, an
    em dash and a space:
