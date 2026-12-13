@@ -285,3 +285,66 @@ def test_stale_pre_split_share_count_hard_fails_against_av_witness(offline_seams
 
     with pytest.raises(FetchError, match=r"deviates -90\.0%.*SHARES_OUTSTANDING.*--market-cap"):
         fetch_snapshot("FAKE", today=TODAY)
+
+
+class CashFlowFakeCompany(FakeCompany):
+    """FakeCompany plus filed OCF durations (FY + 3/6/9-month YTDs per calendar
+    year). Discrete quarters are Q1=10, Q2=20, Q3=-5, Q4=30, times 1 (2023),
+    2 (2024), 3 (2025), 4 (2026) — so every TTM spans a negative quarter.
+    No interest-expense tag is filed at all."""
+
+    YTD = {3: 10.0, 6: 30.0, 9: 25.0, 12: 55.0}
+
+    def _facts_frame(self):
+        base = super()._facts_frame()
+        rows = []
+        for year, scale in [(2023, 1), (2024, 2), (2025, 3), (2026, 4)]:
+            for months, ytd in self.YTD.items():
+                month_end = date(year, months, 28) + timedelta(days=4)
+                end = month_end.replace(day=1) - timedelta(days=1)
+                if end > LATEST_WINDOW:
+                    continue
+                rows.append(
+                    {
+                        "concept": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+                        "period_type": "duration",
+                        "period_start": date(year, 1, 1),
+                        "period_end": end,
+                        "numeric_value": ytd * scale,
+                        "filing_date": end + timedelta(days=40),
+                    }
+                )
+        return pd.concat([base, pd.DataFrame(rows)], ignore_index=True)
+
+
+def test_built_flows_land_on_both_arrays_never_through_get_ttm(offline_seams, monkeypatch):
+    monkeypatch.setattr(fetch, "_edgar_company", lambda ticker: CashFlowFakeCompany())
+
+    snap = fetch_snapshot("CASH", today=TODAY)
+
+    by_end = {p["period_end"]: p for p in snap["periods"]}
+    # 2025-09-30: Q4'24 60 + Q1'25 30 + Q2'25 60 + Q3'25 -15 = 135 (the fake's
+    # get_ttm would have answered ~12M for this tag).
+    q3 = by_end["2025-09-30"]
+    assert q3["ttm"]["operating_cash_flow"] == 135.0
+    assert q3["tags_used"]["operating_cash_flow"] == (
+        "derived:NetCashProvidedByUsedInOperatingActivities@FY2024-01-01..2024-12-31"
+        "+YTD2025-01-01..2025-09-30-YTD2024-01-01..2024-09-30"
+    )
+    # 2026-03-31: Q2'25 60 + Q3'25 -15 + Q4'25 90 + Q1'26 40 = 175.
+    assert by_end["2026-03-31"]["ttm"]["operating_cash_flow"] == 175.0
+    # Untagged interest: None on every period, the reason in tags_used, never 0.
+    for p in snap["periods"] + snap["annual_periods"]:
+        assert p["ttm"]["interest_expense"] is None
+        assert p["tags_used"]["interest_expense_missing"].startswith("absent: ")
+
+    # Annual path: the exact fiscal-year duration only.
+    fy = {p["period_end"]: p for p in snap["annual_periods"]}
+    assert fy["2025-12-31"]["ttm"]["operating_cash_flow"] == 165.0
+    assert fy["2025-12-31"]["tags_used"]["operating_cash_flow"] == (
+        "NetCashProvidedByUsedInOperatingActivities@2025-01-01..2025-12-31"
+    )
+
+    # No validation finding names either field (#109 default: none).
+    for f in snap["validation"]["findings"]:
+        assert "operating_cash_flow" not in str(f) and "interest_expense" not in str(f)

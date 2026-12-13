@@ -39,10 +39,17 @@ Additive balance fields (no schema_version bump, SIC precedent): snapshots
 written before a field existed simply lack it; the whale that reads it
 decides what absence means. net_fixed_assets (Greenblatt) is one — see
 NFA_TAGS for its freshest-across-tags resolution.
+
+Additive engine-built flows (#145, same no-bump rule): operating_cash_flow
+and interest_expense sit in both arrays' ttm, built from filed durations by
+_build_engine_ttm (BUILT_FLOW_TAGS), never by edgartools get_ttm. A None
+value carries its reason in tags_used["<field>_missing"] (absent or
+unbuildable); it is never 0, and no validation finding is raised for it.
 """
 
 from __future__ import annotations
 
+import math
 import os
 from datetime import date, timedelta
 
@@ -87,6 +94,24 @@ FLOW_TAGS: dict[str, list[str]] = {
 # Flow fields where EDGAR reports a positive cash outflow but the engine
 # stores the financialdatasets-style signed value.
 NEGATE_FLOWS = {"capital_expenditure", "dividends_paid", "share_repurchase"}
+
+# Engine-built TTM flows (Smith whale fields, #145; additive, no schema bump).
+# Never routed through edgartools get_ttm: it drops negative derived quarters
+# for `*cash*` concepts and sums non-consecutive quarters (KO FY2024 OCF
+# +57.7%, JPM/WULF sign flips — research/smith-cashflow-interest-coverage-2026.md).
+# The engine builds each TTM from filed durations ending at the window end; a
+# tag wins only when it builds one there, chain order breaks ties, and legs
+# never mix tags. Stored as filed (OCF signed: negative = cash used; interest
+# expense as filed, no negation). See _build_engine_ttm.
+BUILT_FLOW_TAGS: dict[str, list[str]] = {
+    "operating_cash_flow": [
+        "NetCashProvidedByUsedInOperatingActivities",
+        "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+    ],
+    # Newer tag first: filers moved InterestExpense -> ...Nonoperating in
+    # 2023-24. InterestPaidNet is cash paid, not expense (-100%..+414%): out.
+    "interest_expense": ["InterestExpenseNonoperating", "InterestExpense"],
+}
 
 # Point-in-time balance concepts: engine field -> ordered XBRL tag fallbacks.
 BALANCE_TAGS: dict[str, list[str]] = {
@@ -405,6 +430,131 @@ def _annual_at(history, fy_end: date) -> tuple[float, date, date] | None:
         return None
     row = hits.sort_values("filing_date").iloc[-1]
     return float(row["numeric_value"]), row["_start"], row["_end"]
+
+
+def _durations_by_span(history) -> dict:
+    """{(start, end): value} over a history's durations; latest filing wins a span."""
+    dur = history[history["period_type"] == "duration"]
+    spans: dict = {}
+    for s, e, v, _filed in sorted(
+        zip(
+            dur["period_start"].map(_to_plain_date),
+            dur["period_end"].map(_to_plain_date),
+            dur["numeric_value"],
+            dur["filing_date"].map(_to_plain_date),
+            strict=True,
+        ),
+        key=lambda r: (r[3] is None, r[3] or date.min),
+    ):
+        if s is not None and e is not None:
+            spans[(s, e)] = float(v)  # ascending filing date: the latest overwrites
+    return spans
+
+
+def _stitched_ttm_at(history, window_end: date) -> tuple[float, str] | None:
+    """FY(prior) + YTD(current) - YTD(prior year), one tag, ending at window_end.
+
+    The _ttm_from_filing_durations rule over companyfacts durations: the YTD
+    ends at the window end (±_END_MATCH_DAYS) and starts right after a filed
+    fiscal year; the prior-year YTD starts with that fiscal year and runs the
+    same length (±10 days). Longest YTD first. Returns (value, provenance).
+    """
+    spans = _durations_by_span(history)
+
+    def annual(s, e):
+        return _ANNUAL_DAYS[0] <= (e - s).days <= _ANNUAL_DAYS[1]
+
+    ytds = sorted(
+        (
+            (s, e)
+            for (s, e) in spans
+            if abs((e - window_end).days) <= _END_MATCH_DAYS and (e - s).days < _ANNUAL_DAYS[0]
+        ),
+        key=lambda se: (-(se[1] - se[0]).days, se),
+    )
+    for y_start, y_end in ytds:
+        ytd_days = (y_end - y_start).days
+        for a_start, a_end in sorted(spans):
+            if not (annual(a_start, a_end) and 0 <= (y_start - a_end).days <= _END_MATCH_DAYS):
+                continue
+            for p_start, p_end in sorted(spans):
+                if (
+                    abs((p_start - a_start).days) <= _END_MATCH_DAYS
+                    and abs((p_end - p_start).days - ytd_days) <= 10
+                ):
+                    value = (
+                        spans[(a_start, a_end)]
+                        + spans[(y_start, y_end)]
+                        - spans[(p_start, p_end)]
+                    )
+                    return value, (
+                        f"@FY{a_start}..{a_end}+YTD{y_start}..{y_end}-YTD{p_start}..{p_end}"
+                    )
+    return None
+
+
+def _build_engine_ttm(
+    window_end: date, histories: dict, stitch: bool
+) -> tuple[dict, dict]:
+    """BUILT_FLOW_TAGS values at window_end, with per-field provenance.
+
+    histories: {tag: companyfacts history or None}. Returns (ttm, tags_used).
+    Per field, the first chain tag that builds a value at window_end wins: a
+    direct 12-month duration, else (stitch=True) the FY+YTD-YTD stitch. Legs
+    never mix tags. A field that does not build stays None — never 0 — and
+    records why under `<field>_missing`: `absent` (no chain tag ever filed a
+    duration) or `unbuildable` (filed, but nothing ends at window_end).
+    """
+    ttm: dict = {}
+    tags_used: dict = {}
+    for field, tags in BUILT_FLOW_TAGS.items():
+        hit = _built_flow_hit(tags, histories, window_end, stitch)
+        if hit is None:
+            ttm[field] = None
+            tags_used[f"{field}_missing"] = _missing_reason(tags, histories, window_end, stitch)
+            continue
+        value, provenance = hit
+        if not math.isfinite(value):
+            raise FetchError(
+                f"{field} at {window_end.isoformat()} ({provenance}) is not a "
+                f"finite number ({value!r}) — refusing to snapshot a corrupt filed value."
+            )
+        ttm[field] = value
+        tags_used[field] = provenance
+    return ttm, tags_used
+
+
+def _built_flow_hit(
+    tags: list[str], histories: dict, window_end: date, stitch: bool
+) -> tuple[float, str] | None:
+    """First chain tag that builds at window_end: (value, provenance) or None."""
+    for tag in tags:
+        history = histories.get(tag)
+        if history is None:
+            continue
+        direct = _annual_at(history, window_end)
+        if direct is not None:
+            value, start, end = direct
+            return value, f"{tag}@{start}..{end}"
+        if stitch:
+            built = _stitched_ttm_at(history, window_end)
+            if built is not None:
+                return built[0], f"derived:{tag}{built[1]}"
+    return None
+
+
+def _missing_reason(tags: list[str], histories: dict, window_end: date, stitch: bool) -> str:
+    """Why a built flow is None: `absent` (never filed) or `unbuildable` (not here)."""
+    chain = " or ".join(tags)
+    filed = any(
+        histories.get(tag) is not None
+        and (histories[tag]["period_type"] == "duration").any()
+        for tag in tags
+    )
+    if not filed:
+        return f"absent: no {chain} duration filed"
+    what = "12-month duration or FY+YTD-YTD stitch" if stitch else "fiscal-year duration"
+    return f"unbuildable: no {what} ends at {window_end.isoformat()} under {chain}"
 
 
 def _ttm_value(company, tags: list[str], quarter: str):
@@ -1065,6 +1215,7 @@ def _fetch_annual_periods(
     liabilities_total_history,
     shares_proxy_history,
     nfa_histories: dict,
+    built_flow_histories: dict,
 ) -> list[dict]:
     """Up to N_ANNUAL_PERIODS fiscal years of directly-filed annual facts.
 
@@ -1112,6 +1263,11 @@ def _fetch_annual_periods(
             )
         ttm["dividends_and_other_cash_distributions"] = ttm.pop("dividends_paid", None)
         _realign_tags(tags_used)
+
+        # Annual: the exact fiscal-year duration only (#140: no stale-tag trap).
+        built, built_tags = _build_engine_ttm(fy_end, built_flow_histories, stitch=False)
+        ttm.update(built)
+        tags_used.update(built_tags)
 
         balance, balance_tags = _build_balance(
             fy_end,
@@ -1168,6 +1324,7 @@ def fetch_snapshot(
         histories["liabilities_total"],
         histories["shares_proxy"],
         histories["nfa"],
+        histories["built_flow"],
     )
     share_count_check, cover_rows = _fill_filing_fallbacks(
         ticker, company, periods, annual_periods, histories["shares_proxy"], warnings
@@ -1219,6 +1376,11 @@ def _collect_periods(ticker: str, company, today: date) -> tuple[list[dict], dic
     shares_proxy_history = _concept_history(company, SHARES_PROXY_TAG)
     nfa_histories = {
         tag: _concept_history(company, tag) for tag in NFA_TAGS + NFA_DERIVED_TAGS
+    }
+    built_flow_histories = {
+        tag: _concept_history(company, tag)
+        for tags in BUILT_FLOW_TAGS.values()
+        for tag in tags
     }
 
     periods: list[dict] = []
@@ -1278,6 +1440,10 @@ def _collect_periods(ticker: str, company, today: date) -> tuple[list[dict], dic
         ttm["dividends_and_other_cash_distributions"] = ttm.pop("dividends_paid", None)
         _realign_tags(tags_used)
 
+        built, built_tags = _build_engine_ttm(window_end, built_flow_histories, stitch=True)
+        ttm.update(built)
+        tags_used.update(built_tags)
+
         balance, balance_tags = _build_balance(
             window_end,
             balance_histories,
@@ -1310,6 +1476,7 @@ def _collect_periods(ticker: str, company, today: date) -> tuple[list[dict], dic
         "liabilities_total": liabilities_total_history,
         "shares_proxy": shares_proxy_history,
         "nfa": nfa_histories,
+        "built_flow": built_flow_histories,
     }
     return periods, histories
 
