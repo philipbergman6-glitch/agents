@@ -1,0 +1,8 @@
+{
+  "error": "MissingDataError",
+  "reason": "V: snapshot predates the operating_cash_flow/interest_expense fields; refetch before diagnosing",
+  "rubric_version": 1,
+  "snapshot": "V-2026-10-13",
+  "ticker": "V",
+  "walked_away": true
+}

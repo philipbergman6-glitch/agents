@@ -24,6 +24,8 @@ SCORABLE = {
     "graham": ALL_SCORABLE,
     "lynch": ["AAPL", "KO", "MA", "AAL", "CCL"],
     "greenblatt": ["KO", "LULU", "META", "AAL"],
+    # Synthetic until the #148 refetches: see conftest.SYNTHETIC_SNAPSHOTS.
+    "smith": ["SYN"],
 }
 
 

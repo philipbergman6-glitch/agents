@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from importlib import import_module
 
-WHALES = ("buffett", "graham", "lynch", "greenblatt")
+WHALES = ("buffett", "graham", "lynch", "greenblatt", "smith")
 
 
 def get_diagnose(whale: str):

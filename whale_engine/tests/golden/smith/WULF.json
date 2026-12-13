@@ -1,0 +1,8 @@
+{
+  "error": "MissingDataError",
+  "reason": "WULF: SIC 6199 is in 6000–6799 (financial and real-estate classifications): outside this rubric. Smith names banks, lenders and real estate as businesses that need leverage; the SIC range is the engine's proxy for that.",
+  "rubric_version": 1,
+  "snapshot": "WULF-2026-08-12",
+  "ticker": "WULF",
+  "walked_away": true
+}

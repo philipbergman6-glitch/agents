@@ -1,0 +1,8 @@
+{
+  "error": "MissingDataError",
+  "reason": "JPM: SIC 6021 is in 6000–6799 (financial and real-estate classifications): outside this rubric. Smith names banks, lenders and real estate as businesses that need leverage; the SIC range is the engine's proxy for that.",
+  "rubric_version": 1,
+  "snapshot": "JPM-2026-10-13",
+  "ticker": "JPM",
+  "walked_away": true
+}

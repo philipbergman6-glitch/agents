@@ -11,6 +11,8 @@ GOLDEN_GRAHAM = GOLDEN / "graham"
 GOLDEN_LYNCH = GOLDEN / "lynch"
 GOLDEN_GREENBLATT = GOLDEN / "greenblatt"
 GOLDEN_PORTFOLIO = GOLDEN / "portfolio"
+GOLDEN_SMITH = GOLDEN / "smith"
+FIXTURES = Path(__file__).parent / "fixtures"
 
 # The portfolio layer needs price snapshots and the SIC fields, so its
 # goldens read a later, explicitly pinned snapshot date than the scorers'.
@@ -24,7 +26,19 @@ GREENBLATT_SNAPSHOT_DATE = "2026-10-13"
 WHALE_SNAPSHOT_DATE = {"greenblatt": GREENBLATT_SNAPSHOT_DATE}
 
 
+# No pinned snapshot carries the #145 operating_cash_flow/interest_expense
+# fields yet, so the shared per-whale tests (determinism, rubric version)
+# give Smith a committed synthetic snapshot, ticker SYN, until the #148
+# refetches land. Never a real ticker's name on synthetic data.
+SYNTHETIC_SNAPSHOTS = {("smith", "SYN"): FIXTURES / "smith_synthetic_SYN.json"}
+# A ticker every registered whale can score, for tests that need just one.
+WHALE_SCORABLE_TICKER = {"smith": "SYN"}
+
+
 def snapshot_path(ticker: str, whale: str | None = None) -> Path:
+    synthetic = SYNTHETIC_SNAPSHOTS.get((whale or "", ticker))
+    if synthetic is not None:
+        return synthetic
     date = WHALE_SNAPSHOT_DATE.get(whale or "", SNAPSHOT_DATE)
     return SNAPSHOTS / f"{ticker}-{date}.json"
 
@@ -47,6 +61,40 @@ def load_golden_lynch(ticker: str) -> dict:
 
 def load_golden_greenblatt(ticker: str) -> dict:
     return json.loads((GOLDEN_GREENBLATT / f"{ticker}.json").read_text())
+
+
+# Smith goldens name their snapshot date per ticker (the #147 §H roster mixes
+# existing files with later refetches): explicit, never latest-wins.
+SMITH_GOLDEN_SNAPSHOTS = {
+    "JPM": "JPM-2026-10-13",    # SIC 6021: stop A.1
+    "WULF": "WULF-2026-08-12",  # SIC 6199: stop A.1
+    "V": "V-2026-10-13",        # pre-field: stop A.2
+}
+
+
+def smith_golden_payload(ticker: str) -> dict:
+    """What a Smith golden pins: the full diagnosis, or for a stop the
+    panel's walk-away row shape (MissingDataError and its exact reason)."""
+    from whale_engine.errors import MissingDataError
+    from whale_engine.scorers.smith import RUBRIC_VERSION, diagnose
+
+    name = SMITH_GOLDEN_SNAPSHOTS[ticker]
+    snapshot = json.loads((SNAPSHOTS / f"{name}.json").read_text())
+    try:
+        return diagnose(snapshot)
+    except MissingDataError as e:
+        return {
+            "ticker": ticker,
+            "snapshot": name,
+            "walked_away": True,
+            "error": type(e).__name__,
+            "reason": str(e),
+            "rubric_version": RUBRIC_VERSION,
+        }
+
+
+def load_golden_smith(ticker: str) -> dict:
+    return json.loads((GOLDEN_SMITH / f"{ticker}.json").read_text())
 
 
 def load_portfolio_inputs(basket: list[str]) -> tuple[dict, dict]:
